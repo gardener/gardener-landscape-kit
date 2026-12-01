@@ -24,7 +24,7 @@ import (
 
 // Options is an interface for options passed to components for generating.
 type Options interface {
-	// GetComponentsVector returns the component vector based on the given component dir.
+	// GetComponentsVector returns the component vector based on the component directory relative to GetTargetPath().
 	GetComponentsVector(string) (utilscomponentvector.Interface, error)
 	// GetRepoRoot returns the path on disk to the root of the repository being generated into
 	// (the value the user passed as TARGET_DIR).
