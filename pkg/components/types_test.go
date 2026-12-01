@@ -73,6 +73,23 @@ var _ = Describe("Types", func() {
 			})
 		})
 
+		Describe("#GetComponentTargetDirectory", func() {
+			It("uses defaults for empty overrides and cleans explicit overrides", func() {
+				opts.Config.Components = []v1alpha1.ComponentConfiguration{
+					{Name: "garden", TargetDirectory: "./custom//garden/"},
+					{Name: "flux", TargetDirectory: ""},
+				}
+				componentOpts, err := components.NewOptions(opts, fs)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(componentOpts.GetComponentTargetDirectory("garden", "components/gardener/garden")).To(Equal("custom/garden"))
+				Expect(componentOpts.GetComponentTargetDirectory("flux", "flux")).To(Equal("flux"))
+				Expect(componentOpts.GetComponentTargetDirectory("github", ".github")).To(Equal(".github"))
+				Expect(componentOpts.GetComponentTargetDirectories()).To(Equal(map[string]string{"garden": "custom/garden"}))
+				componentOpts.GetComponentTargetDirectories()["garden"] = "changed"
+				Expect(componentOpts.GetComponentTargetDirectory("garden", "default")).To(Equal("custom/garden"))
+			})
+		})
+
 		Describe("#GetFilesystem", func() {
 			It("should return the filesystem", func() {
 				componentOpts, err := components.NewOptions(opts, fs)
@@ -471,7 +488,7 @@ var _ = Describe("Types", func() {
 				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../../base/content/components/gardener/garden"))
+				Expect(landscapeOpts.GetRelativeBaseComponentPath("components/gardener/garden")).To(Equal("../../../../../base/content/components/gardener/garden"))
 			})
 
 			It("should handle a single-segment landscape target", func() {
@@ -481,7 +498,7 @@ var _ = Describe("Types", func() {
 				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../base/content/components/gardener/garden"))
+				Expect(landscapeOpts.GetRelativeBaseComponentPath("components/gardener/garden")).To(Equal("../../../../base/content/components/gardener/garden"))
 			})
 		})
 

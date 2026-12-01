@@ -6,13 +6,13 @@ package components
 
 import (
 	"fmt"
-	"path"
 )
 
 // GetComponentVectorTemplateValues returns the template values from the component vector, such as OCI image references, Helm chart references, etc.
-// See `docs/usage/component.md` for details.
+// See `docs/usage/components.md` for directory configuration.
+// relativeComponentDir is relative to the repository target, including any components/ prefix.
 func GetComponentVectorTemplateValues(opts Options, relativeComponentDir string, componentName string) (map[string]any, error) {
-	componentsVector, err := opts.GetComponentsVector(path.Join(DirName, relativeComponentDir))
+	componentsVector, err := opts.GetComponentsVector(relativeComponentDir)
 	if err != nil {
 		return nil, fmt.Errorf("error getting components vector: %w", err)
 	}

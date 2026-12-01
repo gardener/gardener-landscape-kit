@@ -29,7 +29,7 @@ func ValidateLandscapeKitConfiguration(conf *configv1alpha1.LandscapeKitConfigur
 	}
 
 	if len(conf.Components) > 0 {
-		allErrs = append(allErrs, validateComponentsConfiguration(conf.Components, field.NewPath("components"))...)
+		allErrs = append(allErrs, ValidateComponentsConfiguration(conf.Components, field.NewPath("components"))...)
 	}
 
 	if conf.VersionConfig != nil {
@@ -43,11 +43,22 @@ func ValidateLandscapeKitConfiguration(conf *configv1alpha1.LandscapeKitConfigur
 	return allErrs
 }
 
-func validateComponentsConfiguration(compConf []configv1alpha1.ComponentConfiguration, fldPath *field.Path) field.ErrorList {
+// ValidateComponentsConfiguration validates enabled component names and target directories.
+func ValidateComponentsConfiguration(compConf []configv1alpha1.ComponentConfiguration, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	foundComponents := sets.New[string]()
 	for i, comp := range compConf {
+		if directory := comp.TargetDirectory; directory != "" {
+			invalid := path.IsAbs(directory) || strings.TrimSpace(directory) == "" || strings.ContainsAny(directory, "\\\x00")
+			for segment := range strings.SplitSeq(directory, "/") {
+				invalid = invalid || segment == ".."
+			}
+			invalid = invalid || path.Clean(directory) == ".glk" || strings.HasPrefix(path.Clean(directory), ".glk/")
+			if invalid {
+				allErrs = append(allErrs, field.Invalid(fldPath.Index(i).Child("targetDirectory"), directory, "must be a relative directory without parent traversal, backslashes, or NUL characters, outside the reserved .glk directory"))
+			}
+		}
 		if strings.TrimSpace(comp.Name) == "" {
 			allErrs = append(allErrs, field.Required(fldPath.Index(i).Child("name"), "component name must not be empty"))
 			continue

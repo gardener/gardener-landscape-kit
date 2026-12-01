@@ -40,6 +40,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the component to enable. |  |  |
+| `targetDirectory` _string_ | TargetDirectory overrides the component output directory for base and landscape generation.<br />It is relative to repositories.base.target or repositories.landscape.target.<br />If empty, the component's default directory is used. |  | Optional: \{\} <br /> |
 
 
 #### DefaultVersionsUpdateStrategy
