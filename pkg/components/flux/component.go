@@ -6,7 +6,9 @@ package flux
 
 import (
 	"embed"
+	"maps"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/gardener/gardener/pkg/utils"
@@ -34,8 +36,6 @@ var (
 
 type component struct {
 	*components.Metadata
-
-	fluxComponentsDirName string
 }
 
 // NewComponent creates a new gardener-operator component.
@@ -45,10 +45,7 @@ func NewComponent() (components.Interface, error) {
 		return nil, err
 	}
 
-	return &component{
-		Metadata:              metadata,
-		fluxComponentsDirName: metadata.Directory + "/flux-system",
-	}, nil
+	return &component{Metadata: metadata}, nil
 }
 
 // GenerateBase generates the component base directory.
@@ -84,10 +81,11 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 		repoRef = "branch: main"
 	}
 
-	fluxPath := path.Join(opts.GetRelativeLandscapePath(), c.Directory)
+	directory := opts.GetComponentTargetDirectory(c.Name, c.Directory)
+	fluxPath := path.Join(opts.GetRelativeLandscapePath(), directory)
 	fluxPath = strings.TrimPrefix(fluxPath, "./")
 
-	cvValues, err := components.GetComponentVectorTemplateValues(opts, c.Directory, componentvector.NameGardenerGardenerLandscapeKit)
+	cvValues, err := components.GetComponentVectorTemplateValues(opts, opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory)), componentvector.NameGardenerGardenerLandscapeKit)
 	if err != nil {
 		return err
 	}
@@ -98,6 +96,7 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 		"source_ref":      repoRef,
 		"flux_path":       fluxPath,
 		"components_path": path.Join(opts.GetRelativeLandscapePath(), components.DirName),
+		"components_name": "glk-components",
 	})
 
 	objects, err := files.RenderTemplateFiles(landscapeTemplates, landscapeTemplateDir, values)
@@ -105,23 +104,47 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 		return err
 	}
 
+	// Flux normally discovers component manifests recursively under components/.
+	// Relocated components outside that tree need their own discovery Kustomization.
+	directories := opts.GetComponentTargetDirectories()
+	for _, name := range slices.Sorted(maps.Keys(directories)) {
+		directory := directories[name]
+		if name == "flux" || name == "github" || directory == components.DirName || strings.HasPrefix(directory, components.DirName+"/") {
+			continue
+		}
+		template, err := landscapeTemplates.ReadFile(path.Join(landscapeTemplateDir, "glk-components.yaml"))
+		if err != nil {
+			return err
+		}
+		additional, _, err := files.RenderTemplate(template, "glk-components.yaml", utils.MergeMaps(values, map[string]any{
+			"components_name": "glk-components-" + name,
+			"components_path": path.Join(opts.GetRelativeLandscapePath(), directory),
+		}))
+		if err != nil {
+			return err
+		}
+		objects["glk-components.yaml"] = append(objects["glk-components.yaml"], []byte("---\n")...)
+		objects["glk-components.yaml"] = append(objects["glk-components.yaml"], additional...)
+	}
+
 	// Remove files: gitignore is handled separately, doc.go is not needed in the filesystem.
 	delete(objects, "flux-system/gitignore")
 	delete(objects, "flux-system/doc.go")
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), c.Directory, opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), directory, opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func (c *component) writeGitignoreFile(options components.LandscapeOptions) error {
+	fluxComponentsDirName := path.Join(options.GetComponentTargetDirectory(c.Name, c.Directory), "flux-system")
 	gitignore, err := landscapeTemplates.ReadFile(path.Join(landscapeTemplateDir, gitignoreTemplateFile))
 	if err != nil {
 		return err
 	}
-	gitignoreDefaultPath := path.Join(options.GetTargetPath(), files.GLKSystemDirName, files.DefaultDirName, c.fluxComponentsDirName, gitignoreFileName)
+	gitignoreDefaultPath := path.Join(options.GetTargetPath(), files.GLKSystemDirName, files.DefaultDirName, fluxComponentsDirName, gitignoreFileName)
 
 	fileDefaultExists, err := options.GetFilesystem().Exists(gitignoreDefaultPath)
 	if err == nil && !fileDefaultExists {
-		if err := files.WriteFileToFilesystem(gitignore, path.Join(options.GetTargetPath(), c.fluxComponentsDirName, gitignoreFileName), false, options.GetFilesystem()); err != nil {
+		if err := files.WriteFileToFilesystem(gitignore, path.Join(options.GetTargetPath(), fluxComponentsDirName, gitignoreFileName), false, options.GetFilesystem()); err != nil {
 			return err
 		}
 	}
@@ -131,12 +154,14 @@ func (c *component) writeGitignoreFile(options components.LandscapeOptions) erro
 
 func (c *component) generateFirstStepsMessageIfRequired(options components.LandscapeOptions) func(options components.LandscapeOptions) error {
 	landscapeDir := options.GetTargetPath()
-	instanceFileExisted, err := options.GetFilesystem().DirExists(path.Join(landscapeDir, c.fluxComponentsDirName))
+	directory := options.GetComponentTargetDirectory(c.Name, c.Directory)
+	fluxComponentsDirName := path.Join(directory, "flux-system")
+	instanceFileExisted, err := options.GetFilesystem().DirExists(path.Join(landscapeDir, fluxComponentsDirName))
 	return func(options components.LandscapeOptions) error {
 		if err != nil || instanceFileExisted {
 			return err
 		}
-		fluxDir := path.Join(landscapeDir, c.Directory)
+		fluxDir := path.Join(landscapeDir, directory)
 		options.GetLogger().Info(`Initialized the landscape for an expected Flux cluster at: ` + fluxDir + `
 
 Next steps:
@@ -150,17 +175,17 @@ Next steps:
 
 3. Install the Flux CRDs initially:
 
-   $  kubectl create -f ` + path.Join(landscapeDir, c.fluxComponentsDirName, "gotk-components.yaml") + `
+  $  kubectl create -f ` + path.Join(landscapeDir, fluxComponentsDirName, "gotk-components.yaml") + `
 
 4. You might want to consider creating the Git sync credentials manually and store them separately instead of checking them into Git:
 
-   $  kubectl create -f ` + path.Join(landscapeDir, c.fluxComponentsDirName, "git-sync-secret.yaml") + `
+  $  kubectl create -f ` + path.Join(landscapeDir, fluxComponentsDirName, "git-sync-secret.yaml") + `
 
 5. Commit and push the changes to your landscape git repository.
 
 6. Deploy Flux on the cluster:
 
-  $  kubectl apply -k ` + path.Join(landscapeDir, c.fluxComponentsDirName) + `
+  $  kubectl apply -k ` + path.Join(landscapeDir, fluxComponentsDirName) + `
 `)
 		return nil
 	}

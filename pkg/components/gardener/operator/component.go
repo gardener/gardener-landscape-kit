@@ -77,11 +77,11 @@ func (c *component) writeBaseTemplateFiles(opts components.Options) error {
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory)), opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func (c *component) getTemplateValues(opts components.Options) (map[string]any, error) {
-	componentsVector, err := opts.GetComponentsVector(path.Join(components.DirName, c.Directory))
+	componentsVector, err := opts.GetComponentsVector(opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory)))
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func versionRefTemplateValue(version string) map[string]any {
 }
 
 func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions) error {
-	relativeComponentPath := path.Join(components.DirName, c.Directory)
+	relativeComponentPath := opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory))
 
 	values, err := c.getTemplateValues(opts)
 	if err != nil {
@@ -138,7 +138,7 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 
 	values = utils.MergeMaps(values, map[string]any{
 		"sourceKind":                  opts.GetSourceKind(),
-		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(c.Directory),
+		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(relativeComponentPath),
 		"landscapeComponentPath":      path.Join(opts.GetRelativeLandscapePath(), relativeComponentPath),
 	})
 	objects, err := files.RenderTemplateFiles(landscapeTemplates, landscapeTemplateDir, values)
@@ -146,7 +146,7 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), relativeComponentPath, opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func getHelmChartRepoTagFromComponentVector(name string, cv *utilscomponentvector.ComponentVector) (string, string, error) {

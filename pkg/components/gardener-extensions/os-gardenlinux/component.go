@@ -68,7 +68,7 @@ func (c *component) GenerateLandscape(_ components.Context, options components.L
 }
 
 func (c *component) getTemplateValues(opts components.Options) (map[string]any, error) {
-	return components.GetComponentVectorTemplateValues(opts, c.Directory, componentvector.NameGardenerGardenerExtensionOsGardenlinux)
+	return components.GetComponentVectorTemplateValues(opts, opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory)), componentvector.NameGardenerGardenerExtensionOsGardenlinux)
 }
 
 func (c *component) writeBaseTemplateFiles(opts components.Options) error {
@@ -77,11 +77,11 @@ func (c *component) writeBaseTemplateFiles(opts components.Options) error {
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory)), opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions) error {
-	relativeComponentPath := path.Join(components.DirName, c.Directory)
+	relativeComponentPath := opts.GetComponentTargetDirectory(c.Name, path.Join(components.DirName, c.Directory))
 
 	renderValue, err := c.getTemplateValues(opts)
 	if err != nil {
@@ -89,7 +89,7 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 	}
 	values := utils.MergeMaps(renderValue, map[string]any{
 		"sourceKind":                  opts.GetSourceKind(),
-		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(c.Directory),
+		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(relativeComponentPath),
 		"landscapeComponentPath":      path.Join(opts.GetRelativeLandscapePath(), relativeComponentPath),
 	})
 	objects, err := files.RenderTemplateFiles(landscapeTemplates, landscapeTemplateDir, values)
@@ -97,5 +97,5 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), relativeComponentPath, opts.GetFilesystem(), opts.GetMergeMode())
 }
