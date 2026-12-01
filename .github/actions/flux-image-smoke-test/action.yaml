@@ -1,0 +1,18 @@
+name: Smoke-test Flux controller image
+description: Verify that the rebuilt controller binary starts without network access.
+
+inputs:
+  image-reference:
+    description: The locally built controller image to test.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Run controller version check
+      shell: bash
+      env:
+        IMAGE_REFERENCE: ${{ inputs.image-reference }}
+      run: |
+        set -euo pipefail
+        docker run --rm --network none "${IMAGE_REFERENCE}" --version
