@@ -9,10 +9,11 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Run controller version check
+    - name: Run controller help check
       shell: bash
       env:
         IMAGE_REFERENCE: ${{ inputs.image-reference }}
       run: |
         set -euo pipefail
-        docker run --rm --network none "${IMAGE_REFERENCE}" --version
+        # Flux controllers support --help, but do not expose a --version flag.
+        docker run --rm --network none "${IMAGE_REFERENCE}" --help
