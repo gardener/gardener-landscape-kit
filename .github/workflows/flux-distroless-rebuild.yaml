@@ -1,21 +1,33 @@
 name: Flux Distroless Rebuild
 
-# Rebuilds the four Flux controllers on a distroless/minimal base whenever the upstream refs change
-# (hack/flux/components-flux-upstream.yaml updated by make generate) or on manual dispatch.
-# Build and push use the shared gardener/cc-utils oci-ocm.yaml@v1 workflow, same as build.yaml.
+# Rebuilds the four Flux controllers on a distroless/minimal base whenever the upstream refs or Dockerfile change,
+# or on manual dispatch. PRs build and smoke-test both architectures without publishing images.
+# Build and push on main use the shared gardener/cc-utils oci-ocm.yaml@v1 workflow, same as build.yaml.
 
 on:
   push:
     branches:
       - main
     paths:
+      - hack/flux/Dockerfile
       - hack/flux/components-flux-upstream.yaml
+      - .github/workflows/flux-distroless-rebuild.yaml
+      - .github/actions/flux-image-smoke-test/action.yaml
+  pull_request:
+    paths:
+      - hack/flux/Dockerfile
+      - hack/flux/components-flux-upstream.yaml
+      - .github/workflows/flux-distroless-rebuild.yaml
+      - .github/actions/flux-image-smoke-test/action.yaml
   workflow_dispatch:
     inputs:
       reason:
         description: 'Reason for manual trigger (e.g. distroless base digest refresh)'
         type: string
         required: false
+
+permissions:
+  contents: read
 
 jobs:
   prepare:
@@ -40,7 +52,7 @@ jobs:
           UPSTREAM="hack/flux/components-flux-upstream.yaml"
           SHORT_SHA="$(git rev-parse --short HEAD)"
 
-          # Emit one JSON object per controller, carrying all fields oci-ocm.yaml@v1 needs.
+          # Emit one JSON object per controller for both PR checks and oci-ocm.yaml.
           # kustomize-controller uses the --target kustomize stage (Alpine + tini + git + gpg + ssh).
           # The three remaining controllers use --target static (distroless/static, no shell deps).
           matrix_items="[]"
@@ -67,7 +79,10 @@ jobs:
       matrix:
         include: ${{ fromJson(needs.prepare.outputs.matrix) }}
     uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
-    secrets: inherit
+    # GAR publishing uses OIDC; do not pass repository credentials to PR builds.
+    secrets:
+      dockerhub-auth-token: ${{ github.event_name != 'pull_request' && secrets.DOCKERHUB_RO_AUTH || '' }}
+    # Required by the reusable workflow even when push is disabled.
     permissions:
       contents: read
       packages: write
@@ -84,6 +99,8 @@ jobs:
       build-args: |
         FLUX_IMAGE=${{ matrix.flux_image }}
         CONTROLLER=${{ matrix.controller }}
-      # push: always is required because this workflow does not run the prepare.yaml job that
+      postbuild-callback-action-path: .github/actions/flux-image-smoke-test
+      omit-ocm-fragment: ${{ github.event_name == 'pull_request' }}
+      # Explicit push modes are required because this workflow does not run the prepare.yaml job that
       # emits the `prepare-workflow-values` artifact checked by the default `push: if-possible`.
-      push: always
+      push: ${{ github.event_name == 'pull_request' && 'never' || 'always' }}
