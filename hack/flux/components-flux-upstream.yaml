@@ -8,13 +8,13 @@
 images:
   - name: helm-controller
     repository: ghcr.io/fluxcd/helm-controller
-    tag: v1.7.1
+    tag: v1.7.2
   - name: kustomize-controller
     repository: ghcr.io/fluxcd/kustomize-controller
-    tag: v1.10.1
+    tag: v1.10.2
   - name: notification-controller
     repository: ghcr.io/fluxcd/notification-controller
-    tag: v1.10.0
+    tag: v1.10.1
   - name: source-controller
     repository: ghcr.io/fluxcd/source-controller
-    tag: v1.10.1
+    tag: v1.10.2

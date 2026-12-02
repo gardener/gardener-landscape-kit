@@ -9,12 +9,12 @@ main-source:
 resources:
   # Generated from componentvector/components.yaml by hack/flux/flux-gotk-generate.sh.
   - name: flux-cli
-    version: v2.10.0
+    version: v2.10.1
     type: ociImage
     relation: external
     access:
       type: ociRegistry
-      imageReference: ghcr.io/fluxcd/flux-cli:v2.10.0
+      imageReference: ghcr.io/fluxcd/flux-cli:v2.10.1
     labels:
       - name: imagevector.gardener.cloud/name
         value: flux-cli
