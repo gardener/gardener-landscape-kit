@@ -9,16 +9,16 @@ components:
       tag: v2.10.0
     - name: helm-controller
       repository: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/helm-controller
-      tag: v1.7.1-glk.ff7f56f@sha256:4203aa5bd20369fcf1c75f040d746a2b88f8d21dc11a87150b29c71d80fcb755
+      tag: v1.7.2-glk.2c42ea5@sha256:ecc67592fc5bdd928530d6ad6b2f2415a24a3fa39c1ab7f5e5b60ca73c825df3
     - name: kustomize-controller
       repository: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/kustomize-controller
-      tag: v1.10.1-glk.ff7f56f@sha256:a1f320698808fa5fdeeb0ae72ab5980541dc0daff07b708568c6604de37557f2
+      tag: v1.10.2-glk.2c42ea5@sha256:d9ee8b5bc53a35c38679381afbba140b82e0041342003e01566581177e49a8ac
     - name: notification-controller
       repository: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/notification-controller
-      tag: v1.10.0-glk.ff7f56f@sha256:0996a3c0eca02d5a0f819db175c3084b2e0cdbf0da427712275853d06da54d57
+      tag: v1.10.1-glk.2c42ea5@sha256:1e1ea5e4a4f52c07d573d0e8ba5037d601731f144d66058bdaac1538742d39be
     - name: source-controller
       repository: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/source-controller
-      tag: v1.10.1-glk.ff7f56f@sha256:1f062e94bf94133956a2faa1e29e4618f3b9b071df15a2839ed12ea73c2e26fb
+      tag: v1.10.2-glk.2c42ea5@sha256:564599fcea19c3dc2d72fd6754b27c182886c0bcd4dfe7e9e3d7de105a1e45b9
 - name: github.com/gardener/gardener
   sourceRepository: https://github.com/gardener/gardener
   version: v1.153.5
