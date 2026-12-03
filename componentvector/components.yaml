@@ -21,7 +21,7 @@ components:
       tag: v1.10.2-glk.2c42ea5@sha256:564599fcea19c3dc2d72fd6754b27c182886c0bcd4dfe7e9e3d7de105a1e45b9
 - name: github.com/gardener/gardener
   sourceRepository: https://github.com/gardener/gardener
-  version: v1.154.6
+  version: v1.155.2
 - name: github.com/gardener/gardener-extension-networking-calico
   sourceRepository: https://github.com/gardener/gardener-extension-networking-calico
   version: v1.61.0
