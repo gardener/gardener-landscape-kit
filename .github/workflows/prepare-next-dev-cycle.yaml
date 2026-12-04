@@ -23,13 +23,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Set up git identity
-        uses: gardener/cc-utils/.github/actions/setup-git-identity@v1
+        uses: gardener/cc-utils/.github/actions/setup-git-identity@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
 
       - name: Set up Go
-        uses: actions/setup-go@v7
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
 
