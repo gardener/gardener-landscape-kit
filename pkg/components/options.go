@@ -32,6 +32,11 @@ type Options interface {
 	// GetTargetPath returns the path the component should write its content into.
 	// This is the repository root joined with the repository-relative target (base.target or landscape.target).
 	GetTargetPath() string
+	// GetComponentTargetDirectory returns the configured target directory, or defaultDirectory if no override is set.
+	// The returned path is relative to GetTargetPath().
+	GetComponentTargetDirectory(name, defaultDirectory string) string
+	// GetComponentTargetDirectories returns the explicitly configured component target directories.
+	GetComponentTargetDirectories() map[string]string
 	// GetFilesystem returns the filesystem to use.
 	GetFilesystem() afero.Afero
 	// GetLogger returns the logger instance.
@@ -56,19 +61,20 @@ type LandscapeOptions interface {
 	// GetRelativeBaseComponentPath returns the path from a landscape
 	// component directory to the corresponding base component directory,
 	// suitable for kustomize "resources:" entries. componentDir is the
-	// component-specific path beneath DirName (e.g. "gardener/garden").
+	// component-specific path beneath the repository target (e.g. "components/gardener/garden").
 	GetRelativeBaseComponentPath(componentDir string) string
 	// GetSourceKind returns the kind of Flux artifact source (GitRepository, OCIRepository).
 	GetSourceKind() configv1alpha1.SourceKind
 }
 
 type options struct {
-	componentVector utilscomponentvector.Interface
-	repoRoot        string
-	targetPath      string
-	filesystem      afero.Afero
-	logger          logr.Logger
-	mergeMode       configv1alpha1.MergeMode
+	componentVector            utilscomponentvector.Interface
+	repoRoot                   string
+	targetPath                 string
+	filesystem                 afero.Afero
+	logger                     logr.Logger
+	mergeMode                  configv1alpha1.MergeMode
+	componentTargetDirectories map[string]string
 }
 
 // GetComponentsVector returns the component vector based on the given component dir.
@@ -92,6 +98,21 @@ func (o *options) GetRepoRoot() string {
 // GetTargetPath returns the path the component should write its content into.
 func (o *options) GetTargetPath() string {
 	return o.targetPath
+}
+
+func (o *options) GetComponentTargetDirectory(name, defaultDirectory string) string {
+	if directory := o.componentTargetDirectories[name]; directory != "" {
+		return directory
+	}
+	return defaultDirectory
+}
+
+func (o *options) GetComponentTargetDirectories() map[string]string {
+	directories := make(map[string]string, len(o.componentTargetDirectories))
+	for name, directory := range o.componentTargetDirectories {
+		directories[name] = directory
+	}
+	return directories
 }
 
 // GetFilesystem returns the filesystem to use.
@@ -129,13 +150,20 @@ func NewOptions(opts *generateoptions.Options, fs afero.Afero) (Options, error) 
 }
 
 func newOptions(opts *generateoptions.Options, fs afero.Afero, repoRoot, targetPath string, componentVector utilscomponentvector.Interface) *options {
+	directories := make(map[string]string)
+	for _, component := range opts.Config.Components {
+		if component.TargetDirectory != "" {
+			directories[component.Name] = path.Clean(component.TargetDirectory)
+		}
+	}
 	return &options{
-		componentVector: componentVector,
-		repoRoot:        repoRoot,
-		targetPath:      targetPath,
-		filesystem:      fs,
-		logger:          opts.Log,
-		mergeMode:       *opts.Config.MergeMode,
+		componentTargetDirectories: directories,
+		componentVector:            componentVector,
+		repoRoot:                   repoRoot,
+		targetPath:                 targetPath,
+		filesystem:                 fs,
+		logger:                     opts.Log,
+		mergeMode:                  *opts.Config.MergeMode,
 	}
 }
 
@@ -245,16 +273,16 @@ func (l *landscapeOptions) GetSourceKind() configv1alpha1.SourceKind {
 // GetRelativeBaseComponentPath returns the path from a landscape component
 // directory to the corresponding base component directory, suitable for kustomize "resources:" entries.
 // Both endpoints are relative to the landscape repository root:
-// the landscape side at landscape.target/components/<dir>,
-// the base side at path.Join(landscape.baseLink, base.target)/components/<dir>.
+// the landscape side at landscape.target/<dir>,
+// the base side at path.Join(landscape.baseLink, base.target)/<dir>.
 func (l *landscapeOptions) GetRelativeBaseComponentPath(componentDir string) string {
 	// The leading "/" provides a guaranteed common anchor to filepath.Rel, which makes both inputs absolute paths.
-	from := path.Join("/", l.landscape.Target, DirName, componentDir)
-	to := path.Join("/", l.landscape.BaseLink, l.baseTarget, DirName, componentDir)
+	from := path.Join("/", l.landscape.Target, componentDir)
+	to := path.Join("/", l.landscape.BaseLink, l.baseTarget, componentDir)
 	rel, err := filepath.Rel(from, to)
 	if err != nil {
 		// from/to are both absolute and well-formed; this should never error.
-		return path.Join(l.landscape.BaseLink, l.baseTarget, DirName, componentDir)
+		return path.Join(l.landscape.BaseLink, l.baseTarget, componentDir)
 	}
 	return rel
 }

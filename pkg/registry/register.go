@@ -6,14 +6,17 @@ package registry
 
 import (
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/elliotchance/orderedmap/v3"
 	"github.com/go-logr/logr"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
+	configvalidation "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1/validation"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	"github.com/gardener/gardener-landscape-kit/pkg/components/flux"
 	calico "github.com/gardener/gardener-landscape-kit/pkg/components/gardener-extensions/networking-calico"
@@ -77,6 +80,14 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 	if err := selectComponents(config, orderedComponents); err != nil {
 		return err
 	}
+	if config != nil {
+		if errs := configvalidation.ValidateComponentsConfiguration(config.Components, field.NewPath("components")); len(errs) > 0 {
+			return errs.ToAggregate()
+		}
+		if err := validateTargetDirectories(config, orderedComponents); err != nil {
+			return err
+		}
+	}
 
 	for _, component := range orderedComponents.AllFromFront() {
 		if err := registry.RegisterComponent(log, component); err != nil {
@@ -84,6 +95,62 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 		}
 	}
 
+	return nil
+}
+
+// validateTargetDirectories checks effective paths, including overrides colliding with defaults.
+// GitHub's default output is repository-root-relative rather than target-relative.
+func validateTargetDirectories(config *v1alpha1.LandscapeKitConfiguration, registered *orderedmap.OrderedMap[string, components.Interface]) error {
+	if _, fluxEnabled := registered.Get("flux"); fluxEnabled {
+		for _, entry := range config.Components {
+			directory := path.Clean(entry.TargetDirectory)
+			if (entry.Name == "flux" || entry.Name == "github") && (directory == components.DirName || strings.HasPrefix(directory, components.DirName+"/")) {
+				return fmt.Errorf("component %q target directory %q conflicts with Flux's component discovery directory %q", entry.Name, entry.TargetDirectory, components.DirName)
+			}
+		}
+	}
+	baseTarget, landscapeTarget := ".", "."
+	if repositories := config.Repositories; repositories != nil {
+		if repositories.Base != nil {
+			baseTarget = repositories.Base.Target
+		}
+		if repositories.Landscape != nil {
+			landscapeTarget = repositories.Landscape.Target
+		}
+	}
+	for _, target := range []string{baseTarget, landscapeTarget} {
+		directories := make(map[string]string)
+		for _, entry := range config.Components {
+			component, ok := registered.Get(entry.Name)
+			if !ok {
+				continue
+			}
+			metadata := component.GetComponentMetadata()
+			if metadata.Directory == "" && entry.TargetDirectory == "" {
+				continue
+			}
+			directory := path.Join(target, components.DirName, metadata.Directory)
+			switch entry.Name {
+			case "flux":
+				directory = path.Join(target, metadata.Directory)
+			case "github":
+				directory = path.Clean(metadata.Directory)
+			}
+			if entry.TargetDirectory != "" {
+				directory = path.Join(target, entry.TargetDirectory)
+			}
+			for _, name := range slices.Sorted(registered.Keys()) {
+				other, ok := directories[name]
+				if !ok {
+					continue
+				}
+				if directory == other || directory == "." || other == "." || strings.HasPrefix(directory, other+"/") || strings.HasPrefix(other, directory+"/") {
+					return fmt.Errorf("components %q and %q have conflicting target directories %q and %q", name, entry.Name, other, directory)
+				}
+			}
+			directories[entry.Name] = directory
+		}
+	}
 	return nil
 }
 

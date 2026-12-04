@@ -322,6 +322,31 @@ var _ = Describe("Validation", func() {
 		})
 
 		Context("Components Configuration", func() {
+			DescribeTable("target directories", func(directory string, valid bool) {
+				conf := &v1alpha1.LandscapeKitConfiguration{Components: []v1alpha1.ComponentConfiguration{{Name: "garden", TargetDirectory: directory}}}
+				errs := ValidateLandscapeKitConfiguration(conf)
+				if valid {
+					Expect(errs).To(BeEmpty())
+				} else {
+					Expect(errs).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type": Equal(field.ErrorTypeInvalid), "Field": Equal("components[0].targetDirectory"),
+					}))))
+				}
+			},
+				Entry("omitted", "", true),
+				Entry("nested", "components/gardener/garden-local", true),
+				Entry("outside components", "custom/garden", true),
+				Entry("normalized", "./custom//garden/", true),
+				Entry("target root", ".", true),
+				Entry("absolute", "/garden", false),
+				Entry("escaping parent", "../garden", false),
+				Entry("embedded parent", "custom/../garden", false),
+				Entry("whitespace", "   ", false),
+				Entry("backslash", `custom\garden`, false),
+				Entry("NUL", "garden\x00", false),
+				Entry("reserved directory", "./.glk/defaults", false),
+			)
+
 			It("should pass with no components configuration", func() {
 				conf := &v1alpha1.LandscapeKitConfiguration{}
 

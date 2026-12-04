@@ -57,6 +57,9 @@ func (c *component) GenerateLandscape(_ components.Context, opts components.Land
 // writeDotGitHub walks the embedded sources and writes each file directly to the repository root with the disclaimer header prepended, overwriting any existing content.
 func (c *component) writeDotGitHub(opts components.Options) error {
 	dotGitHubRoot := path.Join(opts.GetRepoRoot(), c.Directory)
+	if directory := opts.GetComponentTargetDirectory(c.Name, ""); directory != "" {
+		dotGitHubRoot = path.Join(opts.GetTargetPath(), directory)
+	}
 	for _, src := range []struct {
 		fs   fs.FS
 		root string
