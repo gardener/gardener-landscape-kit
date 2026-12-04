@@ -91,7 +91,11 @@ func (r *registry) findAndRenderCustomComponents(opts components.Options) error 
 }
 
 func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.Options) error {
-	componentVector, err := opts.GetComponentsVector(componentDir)
+	relativeComponentDir, err := filepath.Rel(opts.GetTargetPath(), componentDir)
+	if err != nil {
+		return fmt.Errorf("error resolving custom component directory: %w", err)
+	}
+	componentVector, err := opts.GetComponentsVector(relativeComponentDir)
 	if err != nil {
 		return fmt.Errorf("error getting components vector: %w", err)
 	}

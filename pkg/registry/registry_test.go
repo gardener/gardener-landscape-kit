@@ -6,6 +6,7 @@ package registry_test
 
 import (
 	"errors"
+	"path/filepath"
 
 	"github.com/gardener/gardener/pkg/utils/test"
 	"github.com/go-logr/logr"
@@ -335,6 +336,67 @@ var _ = Describe("Registry", func() {
 	})
 
 	Describe("Integration", func() {
+		DescribeTable("should resolve custom component overrides with non-default targets", func(repoRoot string, generateLandscape bool) {
+			fs := afero.Afero{Fs: afero.NewMemMapFs()}
+			config.Repositories.Base.Target = "./base"
+			config.Repositories.Base.ComponentsFiles = []string{"./components.yaml", "./components-2.yaml"}
+			config.Repositories.Landscape.Target = "./landscape"
+			config.Repositories.Landscape.BaseLink = "./"
+			Expect(fs.WriteFile(filepath.Join(repoRoot, "components.yaml"), []byte(`components:
+- name: mockComp1
+  sourceRepository: https://example.com/mockComp1
+  version: v1.0.0
+  resources:
+    chart:
+      ociImage:
+        repository: my-registry.example.com/charts/mockComp1
+        tag: v1.0.0`), 0644)).To(Succeed())
+			Expect(fs.WriteFile(filepath.Join(repoRoot, "components-2.yaml"), []byte(`components:
+- name: mockComp1
+  version: v1.1.0`), 0644)).To(Succeed())
+
+			opts := &generateoptions.Options{
+				Options:       &cmd.Options{Log: log},
+				Config:        config,
+				TargetDirPath: repoRoot,
+			}
+			target := config.Repositories.Base.Target
+			if generateLandscape {
+				target = config.Repositories.Landscape.Target
+			}
+			componentDir := filepath.Join(repoRoot, target, "components/virtual-garden/soil")
+			Expect(fs.WriteFile(filepath.Join(componentDir, "components.yaml"), []byte(`components:
+- name: mockComp1
+  resources:
+    chart:
+      ociImage:
+        repository: my-registry.example.com/charts/mockComp1
+        tag: v1.2.3`), 0644)).To(Succeed())
+			Expect(fs.WriteFile(filepath.Join(componentDir, CustomComponentNameFilename), []byte("mockComp1"), 0644)).To(Succeed())
+			Expect(fs.WriteFile(filepath.Join(componentDir, "file.tpl"), []byte("{{ .version }} {{ .resources.chart.ociImage.tag }}"), 0644)).To(Succeed())
+
+			if generateLandscape {
+				componentOpts, err := components.NewLandscapeOptions(opts, fs)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(reg.GenerateLandscape(componentOpts)).To(Succeed())
+			} else {
+				componentOpts, err := components.NewOptions(opts, fs)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(reg.GenerateBase(componentOpts)).To(Succeed())
+			}
+
+			generatedContents, err := fs.ReadFile(filepath.Join(componentDir, "file"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(generatedContents)).To(Equal("v1.1.0 v1.2.3"))
+		},
+			Entry("landscape in the current directory", "", true),
+			Entry("landscape in a relative repository root", "./repo", true),
+			Entry("landscape in an absolute repository root", "/repo", true),
+			Entry("base in the current directory", "", false),
+			Entry("base in a relative repository root", "./repo", false),
+			Entry("base in an absolute repository root", "/repo", false),
+		)
+
 		It("should work with components that implement both GenerateBase and GenerateLandscape", func() {
 			mockComp := &mockComponent{
 				name: "mockComp",
