@@ -74,6 +74,13 @@ create_repo() {
 check_local_dns_records
 
 cd "$SCRIPT_DIR"
+
+# Mirror the E2E job image before starting the runner.
+echo "📦 Mirroring runner job container image from GHCR to local registry"
+docker pull "$RUNNER_JOB_IMAGE_SOURCE"
+docker tag "$RUNNER_JOB_IMAGE_SOURCE" "$RUNNER_JOB_IMAGE_LOCAL"
+docker push "$RUNNER_JOB_IMAGE_LOCAL"
+
 docker compose up -d --build
 
 for i in {1..150}; do

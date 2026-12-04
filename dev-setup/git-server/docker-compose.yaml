@@ -7,6 +7,7 @@ services:
     environment:
     - GIT_USER_NAME
     - GIT_USER_PASSWORD
+    - RUNNER_JOB_IMAGE_LOCAL
     container_name: glk-forgejo
     image: codeberg.org/forgejo/forgejo:16.0.7
     entrypoint: [ "/bin/sh", "/entrypoint.sh" ]

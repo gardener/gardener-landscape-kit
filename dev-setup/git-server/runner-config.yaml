@@ -61,7 +61,7 @@ runner:
   # Like: ["macos-arm64:host", "ubuntu-latest:docker://node:20-bookworm", "ubuntu-22.04:docker://node:20-bookworm"]
   # If it's empty when registering, it will ask for inputting labels.
   # If it's empty when executing the `daemon`, it will use labels in the `.runner` file.
-  labels: ["ubuntu-latest:docker://catthehacker/ubuntu:act-22.04", "ubuntu-22.04:docker://catthehacker/ubuntu:act-22.04", "ubuntu-24.04:docker://catthehacker/ubuntu:act-24.04"]
+  labels: ["ubuntu-latest:docker://<RUNNER_JOB_IMAGE>"]
 
 cache:
   #

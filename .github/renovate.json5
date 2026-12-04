@@ -20,6 +20,15 @@ The following dependencies have been updated:\n\
   customManagers: [
     {
       customType: 'regex',
+      managerFilePatterns: ['/^dev-setup\\/env\\.sh$/'],
+      matchStrings: [
+        'RUNNER_JOB_IMAGE_SOURCE="(?<depName>ghcr\\.io/catthehacker/ubuntu):(?<currentValue>[^@"]+)(?:@(?<currentDigest>sha256:[a-f0-9]+))?"',
+      ],
+      datasourceTemplate: 'docker',
+      versioningTemplate: 'regex:^act-(?<major>\\d+)\\.(?<minor>\\d+)$',
+    },
+    {
+      customType: 'regex',
       managerFilePatterns: [
         '/.github/actions/glk/action.yaml',
         '/.github/workflows/flux-distroless-rebuild.yaml',
@@ -72,6 +81,11 @@ The following dependencies have been updated:\n\
     },
   ],
   packageRules: [
+    {
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghcr.io/catthehacker/ubuntu'],
+      pinDigests: true,
+    },
     {
       groupName: 'gardener/gardener',
       matchPackageNames: ['/^(github\\.com\\/)?gardener\\/gardener(\\/.*)?$/'],
