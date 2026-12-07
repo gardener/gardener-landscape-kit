@@ -44,6 +44,7 @@ Practical guides for working with GLK:
 Resources for contributors and developers:
 
 - **[Tests](development/test.md)** - Information about the test suite, including OCM component extraction tests
+- **[Component Migrations](development/migrations.md)** - How to write, register, and test one-time component migrations
 
 ## Quick Links
 
