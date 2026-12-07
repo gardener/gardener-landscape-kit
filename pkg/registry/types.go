@@ -70,7 +70,7 @@ func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
 	for name, component := range r.components.AllFromFront() {
 		componentOpts := components.NewOptions(opts, paths[name])
 		if err := component.GenerateBase(r.context, componentOpts); err != nil {
-			return err
+			return fmt.Errorf("generate base for component %q: %w", name, err)
 		}
 		if err := prepared.RunMigrateBase(name, r.context, componentOpts); err != nil {
 			return err
@@ -98,7 +98,7 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 	for name, component := range r.components.AllFromFront() {
 		componentOpts := components.NewLandscapeOptions(opts, paths[name])
 		if err := component.GenerateLandscape(r.context, componentOpts); err != nil {
-			return err
+			return fmt.Errorf("generate landscape for component %q: %w", name, err)
 		}
 		if err := prepared.RunMigrateLandscape(name, r.context, componentOpts); err != nil {
 			return err
@@ -175,7 +175,7 @@ func (r *registry) findAndRenderCustomComponents(opts components.RepositoryOptio
 func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.RepositoryOptions) error {
 	relativeComponentDir, err := filepath.Rel(opts.GetTargetPath(), componentDir)
 	if err != nil {
-		return fmt.Errorf("error resolving custom component directory: %w", err)
+		return fmt.Errorf("error resolving custom component directory %q: %w", componentDir, err)
 	}
 	componentVector, err := opts.GetComponentsVector(relativeComponentDir)
 	if err != nil {
