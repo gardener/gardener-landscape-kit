@@ -1,0 +1,82 @@
+# Component Configuration
+
+Only components listed in `components` are enabled. An omitted or empty list enables no components.
+
+```yaml
+components:
+- name: flux
+- name: gardener-operator
+  targetDirectory: custom/operator
+- name: garden
+```
+
+`targetDirectory` overrides the component's directory **within `components/`**. It is relative to
+`<repositories.base.target>/components` for base generation and
+`<repositories.landscape.target>/components` for landscape generation. Do not include the
+`components/` prefix in the override. With targets `content` and `landscapes/local`, the example generates the operator
+under `content/components/custom/operator` in the base repository and `landscapes/local/components/custom/operator`
+in the landscape repository. Flux paths and Kustomize base references follow the override;
+generated resource names stay unchanged.
+
+An omitted or empty `targetDirectory` preserves the component's default location.
+The `flux` and `github` components do not support target directory overrides: Flux stays in
+`flux/` under the landscape target, and GitHub stays in `.github/` at the repository root,
+where GitHub Actions discovers workflows.
+
+## Component-local overrides
+
+Components that consume chart or image references read a component-local `components.yaml` from
+their output directory. For the operator in the example, place landscape overrides in
+`landscapes/local/components/custom/operator/components.yaml`:
+
+```yaml
+components:
+- name: github.com/gardener/gardener
+  resources:
+    operator:
+      helmChart:
+        repository: registry.example.org/charts/operator
+        tag: v1.100.0
+```
+
+This changes the generated operator chart reference during landscape generation. The `garden`
+component renders a Garden resource rather than chart or image references, so it does not consume
+a component-local vector.
+
+## Flux discovery
+
+When Flux is enabled, `glk-components` reconciles `landscapes/local/components` in this example.
+The root `components/kustomization.yaml` references the usual recursive discovery tree.
+Default and overridden component directories are discovered in the same way. Workloads are still reconciled
+by their own Flux Kustomizations, preserving dependencies and health checks. An empty discovery root
+is generated when no workloads are enabled, so Flux can still build it.
+Manually placed external components remain automatically discovered under `components/` and
+need **no entry in the GLK configuration**. Place a `flux-kustomization.yaml` in each component
+directory; GLK references that manifest and leaves the component's workload Kustomization and
+descendants untouched. Hidden directories are excluded from discovery.
+
+Discovery requires no special load restrictions:
+
+```sh
+kustomize build <landscape-target>/components
+```
+
+## Path restrictions
+
+Paths must be relative and cannot contain `..` segments, hidden (dot-prefixed) directory segments
+(such as `.git`, `.glk`, or `custom/.hidden`), backslashes, or control characters (including NUL).
+A `.` segment is allowed for normalization, for example `./custom/operator`, but `.` itself
+cannot override the `components/` root. Overrides always resolve to a subdirectory of `components/`.
+Enabled components cannot have equal or overlapping output directories, including conflicts with
+another component's default directory.
+
+## Migrating an existing landscape
+
+> [!IMPORTANT]
+> Changing a target directory does **not** migrate existing files, operator edits, or `.glk/defaults`
+> snapshots. Move these explicitly; GLK does not delete the old directory automatically.
+
+Discovery is filesystem-based: disabling or moving a component does not exclude its old files.
+Remove or move old output explicitly to avoid continued reconciliation or duplicate Flux resource
+identities. Move both the component files and their matching default snapshots before regenerating
+if you want to preserve operator edits and three-way merge history.

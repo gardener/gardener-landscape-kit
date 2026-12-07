@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -102,6 +103,7 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 
 func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
 	paths := make(map[string]components.ComponentPaths, len(r.directories))
+	outputPaths := make(map[string]string, len(r.directories))
 	for _, name := range slices.Sorted(maps.Keys(r.directories)) {
 		directory := r.directories[name]
 		resolved, err := components.ResolveComponentPaths(opts, directory)
@@ -109,6 +111,21 @@ func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]c
 			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
 		}
 		paths[name] = resolved
+		if directory.Path != "" {
+			outputPaths[name] = resolved.RepositoryPath
+		}
+	}
+	// Also validate the actual generation targets, including components registered directly.
+	var discoveryRoot string
+	if _, fluxEnabled := paths["flux"]; fluxEnabled {
+		target, err := filepath.Rel(opts.GetRepoRoot(), opts.GetTargetPath())
+		if err != nil {
+			return nil, err
+		}
+		discoveryRoot = path.Join(filepath.ToSlash(target), components.DirName)
+	}
+	if err := validateOutputPaths(outputPaths, discoveryRoot); err != nil {
+		return nil, err
 	}
 	return paths, nil
 }

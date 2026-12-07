@@ -6,14 +6,18 @@ package registry
 
 import (
 	"fmt"
+	"maps"
+	"path"
 	"slices"
 	"strings"
 
 	"github.com/elliotchance/orderedmap/v3"
 	"github.com/go-logr/logr"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
+	configvalidation "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1/validation"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	"github.com/gardener/gardener-landscape-kit/pkg/components/flux"
 	calico "github.com/gardener/gardener-landscape-kit/pkg/components/gardener-extensions/networking-calico"
@@ -63,7 +67,7 @@ var ComponentList = []func() (components.Interface, error){
 	gardenconfig.NewComponent,
 }
 
-// RegisterAllComponents registers all available components.
+// RegisterAllComponents validates output directories and registers only enabled components.
 func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1.LandscapeKitConfiguration) error {
 	orderedComponents := orderedmap.NewOrderedMap[string, components.Interface]()
 	for _, newComponent := range ComponentList {
@@ -77,13 +81,74 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 	if err := selectComponents(config, orderedComponents); err != nil {
 		return err
 	}
+	directories := make(map[string]components.ComponentDirectory)
+	if config != nil {
+		if errs := configvalidation.ValidateComponentsConfiguration(config.Components, field.NewPath("components")); len(errs) > 0 {
+			return errs.ToAggregate()
+		}
+		for _, entry := range config.Components {
+			component, _ := orderedComponents.Get(entry.Name)
+			directories[entry.Name] = components.ResolveComponentDirectory(component.GetComponentMetadata(), entry.TargetDirectory)
+		}
+		if err := validateTargetDirectories(config, directories); err != nil {
+			return err
+		}
+	}
 
 	for _, component := range orderedComponents.AllFromFront() {
-		if err := registry.RegisterComponent(log, component, components.ResolveComponentDirectory(component.GetComponentMetadata(), "")); err != nil {
+		if err := registry.RegisterComponent(log, component, directories[component.GetComponentMetadata().Name]); err != nil {
 			return fmt.Errorf("failed to register component: %w", err)
 		}
 	}
 
+	return nil
+}
+
+// validateTargetDirectories checks effective paths, including overrides colliding with defaults.
+func validateTargetDirectories(config *v1alpha1.LandscapeKitConfiguration, resolved map[string]components.ComponentDirectory) error {
+	baseTarget, landscapeTarget := ".", "."
+	if repositories := config.Repositories; repositories != nil {
+		if repositories.Base != nil {
+			baseTarget = repositories.Base.Target
+		}
+		if repositories.Landscape != nil {
+			landscapeTarget = repositories.Landscape.Target
+		}
+	}
+	for _, target := range []string{baseTarget, landscapeTarget} {
+		paths := make(map[string]string, len(resolved))
+		for name, componentDirectory := range resolved {
+			if componentDirectory.Path == "" {
+				continue
+			}
+			paths[name] = componentDirectory.RepositoryPath(target)
+		}
+		var discoveryRoot string
+		if _, fluxEnabled := resolved["flux"]; fluxEnabled {
+			discoveryRoot = path.Join(target, components.DirName)
+		}
+		if err := validateOutputPaths(paths, discoveryRoot); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateOutputPaths checks resolved repository-relative paths, independently of component types.
+func validateOutputPaths(paths map[string]string, discoveryRoot string) error {
+	names := slices.Sorted(maps.Keys(paths))
+	for i, name := range names {
+		directory := paths[name]
+		if discoveryRoot != "" && directory == discoveryRoot {
+			return fmt.Errorf("component %q output directory %q is reserved for Flux component discovery", name, directory)
+		}
+		for _, otherName := range names[:i] {
+			other := paths[otherName]
+			if directory == other || directory == "." || other == "." || strings.HasPrefix(directory, other+"/") || strings.HasPrefix(other, directory+"/") {
+				return fmt.Errorf("components %q and %q have conflicting target directories %q and %q", otherName, name, other, directory)
+			}
+		}
+	}
 	return nil
 }
 

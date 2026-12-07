@@ -9,6 +9,7 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/validation/field"
@@ -29,7 +30,7 @@ func ValidateLandscapeKitConfiguration(conf *configv1alpha1.LandscapeKitConfigur
 	}
 
 	if len(conf.Components) > 0 {
-		allErrs = append(allErrs, validateComponentsConfiguration(conf.Components, field.NewPath("components"))...)
+		allErrs = append(allErrs, ValidateComponentsConfiguration(conf.Components, field.NewPath("components"))...)
 	}
 
 	if conf.VersionConfig != nil {
@@ -43,11 +44,29 @@ func ValidateLandscapeKitConfiguration(conf *configv1alpha1.LandscapeKitConfigur
 	return allErrs
 }
 
-func validateComponentsConfiguration(compConf []configv1alpha1.ComponentConfiguration, fldPath *field.Path) field.ErrorList {
+// ValidateComponentsConfiguration validates enabled component names and target directories.
+func ValidateComponentsConfiguration(compConf []configv1alpha1.ComponentConfiguration, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
 
 	foundComponents := sets.New[string]()
 	for i, comp := range compConf {
+		if comp.TargetDirectory != "" && (comp.Name == "flux" || comp.Name == "github") {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Index(i).Child("targetDirectory"), "target directory overrides are not supported for component "+comp.Name))
+		} else if directory := comp.TargetDirectory; directory != "" {
+			invalid := path.IsAbs(directory) || path.Clean(directory) == "." || strings.TrimSpace(directory) == "" || strings.ContainsRune(directory, '\\')
+			for _, character := range directory {
+				invalid = invalid || unicode.IsControl(character)
+			}
+			// Allow "." for normalization, but reject all other dot-prefixed segments.
+			for segment := range strings.SplitSeq(directory, "/") {
+				if segment != "." && strings.HasPrefix(segment, ".") {
+					invalid = true
+				}
+			}
+			if invalid {
+				allErrs = append(allErrs, field.Invalid(fldPath.Index(i).Child("targetDirectory"), directory, "must name a subdirectory within components/ without parent traversal, hidden (dot-prefixed) directory segments, backslashes, or control characters"))
+			}
+		}
 		if strings.TrimSpace(comp.Name) == "" {
 			allErrs = append(allErrs, field.Required(fldPath.Index(i).Child("name"), "component name must not be empty"))
 			continue
