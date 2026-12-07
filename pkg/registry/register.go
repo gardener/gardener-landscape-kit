@@ -6,6 +6,7 @@ package registry
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -36,6 +37,7 @@ import (
 	virtualgardenaccess "github.com/gardener/gardener-landscape-kit/pkg/components/gardener/virtual-garden-access"
 	githubcomponent "github.com/gardener/gardener-landscape-kit/pkg/components/github"
 	gardenconfig "github.com/gardener/gardener-landscape-kit/pkg/components/virtual-garden/garden-config"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 // ComponentList contains all available components.
@@ -63,7 +65,7 @@ var ComponentList = []func() (components.Interface, error){
 	gardenconfig.NewComponent,
 }
 
-// RegisterAllComponents registers all available components.
+// RegisterAllComponents validates output directories and registers only enabled components.
 func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1.LandscapeKitConfiguration) error {
 	orderedComponents := orderedmap.NewOrderedMap[string, components.Interface]()
 	for _, newComponent := range ComponentList {
@@ -77,6 +79,30 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 	if err := selectComponents(config, orderedComponents); err != nil {
 		return err
 	}
+	directories := make(map[string]string)
+	if config != nil {
+		for _, entry := range config.Components {
+			component, _ := orderedComponents.Get(entry.Name)
+			metadata := component.GetComponentMetadata()
+			directory := metadata.Directory
+			if entry.TargetDirectory != "" {
+				if !strings.HasPrefix(directory, components.ComponentsRootPrefix) {
+					return fmt.Errorf("target directory overrides are not supported for component %s", entry.Name)
+				}
+				if err := files.ValidateRelativeDirectory(entry.TargetDirectory, true); err != nil {
+					return fmt.Errorf("invalid target directory for component %q: %w", entry.Name, err)
+				}
+				directory = components.ComponentsRootPrefix + entry.TargetDirectory
+			}
+			if strings.HasPrefix(directory, components.ComponentsRootPrefix) {
+				directories[entry.Name] = strings.TrimPrefix(directory, components.ComponentsRootPrefix)
+			}
+			metadata.Directory = directory
+		}
+		if err := validateOutputPaths(directories, ""); err != nil {
+			return err
+		}
+	}
 
 	for _, component := range orderedComponents.AllFromFront() {
 		if err := registry.RegisterComponent(log, component); err != nil {
@@ -84,6 +110,24 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 		}
 	}
 
+	return nil
+}
+
+// validateOutputPaths checks resolved repository-relative paths, independently of component types.
+func validateOutputPaths(paths map[string]string, discoveryRoot string) error {
+	names := slices.Sorted(maps.Keys(paths))
+	for i, name := range names {
+		directory := paths[name]
+		if discoveryRoot != "" && directory == discoveryRoot {
+			return fmt.Errorf("component %q output directory %q is reserved for Flux component discovery", name, directory)
+		}
+		for _, otherName := range names[:i] {
+			other := paths[otherName]
+			if directory == other || directory == "." || other == "." || strings.HasPrefix(directory, other+"/") || strings.HasPrefix(other, directory+"/") {
+				return fmt.Errorf("components %q and %q have conflicting target directories %q and %q", otherName, name, other, directory)
+			}
+		}
+	}
 	return nil
 }
 

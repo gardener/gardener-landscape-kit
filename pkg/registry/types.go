@@ -7,6 +7,7 @@ package registry
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/migration"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/kustomization"
 )
 
 const (
@@ -84,6 +86,10 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 	if err != nil {
 		return err
 	}
+	_, fluxEnabled := paths["flux"]
+	if err := kustomization.ValidateLandscapeDiscovery(opts, fluxEnabled); err != nil {
+		return err
+	}
 	prepared, err := r.migrationRunner.Prepare(opts)
 	if err != nil {
 		return fmt.Errorf("failed to prepare migrations: %w", err)
@@ -99,17 +105,36 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 		}
 	}
 
-	return r.findAndRenderCustomComponents(opts)
+	if err := r.findAndRenderCustomComponents(opts); err != nil {
+		return err
+	}
+	return kustomization.WriteLandscapeComponentsKustomizations(opts, fluxEnabled)
 }
 
 func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
 	paths := make(map[string]components.ComponentPaths, r.components.Len())
+	outputPaths := make(map[string]string, r.components.Len())
 	for name, component := range r.components.AllFromFront() {
 		resolved, err := components.ResolveComponentPaths(opts, component.GetComponentMetadata())
 		if err != nil {
 			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
 		}
 		paths[name] = resolved
+		if resolved.Directory != "" {
+			outputPaths[name] = resolved.RepositoryPath
+		}
+	}
+	// Also validate the actual generation targets, including components registered directly.
+	var discoveryRoot string
+	if _, fluxEnabled := paths["flux"]; fluxEnabled {
+		target, err := filepath.Rel(opts.GetRepoRoot(), opts.GetTargetPath())
+		if err != nil {
+			return nil, err
+		}
+		discoveryRoot = path.Join(filepath.ToSlash(target), components.DirName)
+	}
+	if err := validateOutputPaths(outputPaths, discoveryRoot); err != nil {
+		return nil, err
 	}
 	return paths, nil
 }

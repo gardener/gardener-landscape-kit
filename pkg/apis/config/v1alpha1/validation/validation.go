@@ -14,6 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 // ValidateLandscapeKitConfiguration validates the given LandscapeKitConfiguration.
@@ -48,6 +49,13 @@ func validateComponentsConfiguration(compConf []configv1alpha1.ComponentConfigur
 
 	foundComponents := sets.New[string]()
 	for i, comp := range compConf {
+		if comp.TargetDirectory != "" && (comp.Name == "flux" || comp.Name == "github") {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Index(i).Child("targetDirectory"), "target directory overrides are not supported for component "+comp.Name))
+		} else if directory := comp.TargetDirectory; directory != "" {
+			if err := files.ValidateRelativeDirectory(directory, true); err != nil {
+				allErrs = append(allErrs, field.Invalid(fldPath.Index(i).Child("targetDirectory"), directory, err.Error()))
+			}
+		}
 		if strings.TrimSpace(comp.Name) == "" {
 			allErrs = append(allErrs, field.Required(fldPath.Index(i).Child("name"), "component name must not be empty"))
 			continue

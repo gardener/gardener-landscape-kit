@@ -98,7 +98,7 @@ var _ = Describe("Kustomization", func() {
 		It("should generate kustomization files within a component directory", func() {
 			generateExampleComponentsDirectory(fs, opts)
 
-			Expect(WriteLandscapeComponentsKustomizations(opts)).To(Succeed())
+			Expect(WriteLandscapeComponentsKustomizations(opts, false)).To(Succeed())
 
 			content, err := fs.ReadFile(opts.GetTargetPath() + "/components/kustomization.yaml")
 			Expect(err).NotTo(HaveOccurred())

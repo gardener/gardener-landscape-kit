@@ -63,9 +63,25 @@ func WriteKustomizationComponent(objects map[string][]byte, baseDir, componentDi
 	return files.WriteObjectsToFilesystem(objects, baseDir, componentDir, fs, mode)
 }
 
+// ValidateLandscapeDiscovery checks the discovery root before component generation.
+func ValidateLandscapeDiscovery(options components.RepositoryOptions, fluxEnabled bool) error {
+	if !fluxEnabled {
+		return nil
+	}
+	filename := filepath.Join(options.GetTargetPath(), components.DirName, FluxKustomizationFileName)
+	leaf, err := options.GetFilesystem().Exists(filename)
+	if err != nil {
+		return fmt.Errorf("check discovery root %q: %w", filename, err)
+	}
+	if leaf {
+		return fmt.Errorf("components/ is reserved for Flux discovery; move its existing workload manifests to a component directory")
+	}
+	return nil
+}
+
 // WriteLandscapeComponentsKustomizations discovers component Flux manifests from disk under components/.
 // Generated and manually placed components use the same discovery tree.
-func WriteLandscapeComponentsKustomizations(options components.RepositoryOptions) error {
+func WriteLandscapeComponentsKustomizations(options components.RepositoryOptions, fluxEnabled bool) error {
 	fs := options.GetFilesystem()
 	targetDir := options.GetTargetPath()
 	componentsDir := filepath.Join(targetDir, components.DirName)
@@ -75,7 +91,12 @@ func WriteLandscapeComponentsKustomizations(options components.RepositoryOptions
 		return fmt.Errorf("failed checking components dir: %w", err)
 	}
 	if !componentsExist {
-		return nil
+		if !fluxEnabled {
+			return nil
+		}
+		if err := fs.MkdirAll(componentsDir, 0700); err != nil {
+			return err
+		}
 	}
 
 	return fs.Walk(componentsDir, writeKustomizationsToFileTree(fs, targetDir, options.GetMergeMode()))

@@ -40,6 +40,10 @@ type LandscapeKitConfiguration struct {
 type ComponentConfiguration struct {
 	// Name is the name of the component to enable.
 	Name string `json:"name"`
+	// TargetDirectory overrides the component's directory relative to components/ under the base or landscape target.
+	// If empty, the default is used. Not supported for flux or github.
+	// +optional
+	TargetDirectory string `json:"targetDirectory,omitempty"`
 }
 
 // SourceRef specifies the repository reference to resolve and checkout.
