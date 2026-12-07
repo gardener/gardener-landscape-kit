@@ -471,7 +471,10 @@ var _ = Describe("Types", func() {
 				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../../base/content/components/gardener/garden"))
+				paths, err := components.ResolveComponentPaths(landscapeOpts, components.ComponentDirectory{Path: "components/gardener/garden"})
+				Expect(err).NotTo(HaveOccurred())
+				scoped := components.WithComponentLandscapeOptions(landscapeOpts, paths)
+				Expect(scoped.GetRelativeBaseComponentPath()).To(Equal("../../../../../base/content/components/gardener/garden"))
 			})
 
 			It("should handle a single-segment landscape target", func() {
@@ -481,7 +484,10 @@ var _ = Describe("Types", func() {
 				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../base/content/components/gardener/garden"))
+				paths, err := components.ResolveComponentPaths(landscapeOpts, components.ComponentDirectory{Path: "components/gardener/garden"})
+				Expect(err).NotTo(HaveOccurred())
+				scoped := components.WithComponentLandscapeOptions(landscapeOpts, paths)
+				Expect(scoped.GetRelativeBaseComponentPath()).To(Equal("../../../../base/content/components/gardener/garden"))
 			})
 		})
 

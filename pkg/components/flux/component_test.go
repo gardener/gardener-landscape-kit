@@ -28,6 +28,7 @@ import (
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	. "github.com/gardener/gardener-landscape-kit/pkg/components/flux"
+	componenttest "github.com/gardener/gardener-landscape-kit/pkg/components/test"
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 )
 
@@ -68,7 +69,9 @@ var _ = Describe("Flux Component Generation", func() {
 			fs,
 		)
 		Expect(err).NotTo(HaveOccurred())
-		return o
+		component, err := NewComponent()
+		Expect(err).NotTo(HaveOccurred())
+		return componenttest.LandscapeOptions(component, o)
 	}
 
 	BeforeEach(func() {
@@ -255,7 +258,6 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(yaml.Unmarshal([]byte(imagesYAML), &images)).To(Succeed())
 				cv := &utilscomponentvector.ComponentVector{
 					Name:                 componentvector.NameGardenerGardenerLandscapeKit,
-					Version:              "v0.3.0-dev",
 					ImageVectorOverwrite: &utilscomponentvector.ImageVectorOverwrite{Images: images},
 				}
 				cvs := &utilscomponentvector.Components{Components: []*utilscomponentvector.ComponentVector{cv}}
@@ -284,6 +286,27 @@ var _ = Describe("Flux Component Generation", func() {
 
 				// The generated manifest must not leak the upstream Alpine-based image refs.
 				Expect(content).NotTo(ContainSubstring("image: ghcr.io/fluxcd/"))
+			})
+
+			It("reads component-local overrides from Flux's resolved output directory", func() {
+				writeComponentsVectorFile(`
+- name: source-controller
+  ref: local.registry/flux/source-controller:v9.9.9
+- name: kustomize-controller
+  ref: local.registry/flux/kustomize-controller:v9.9.9
+- name: helm-controller
+  ref: local.registry/flux/helm-controller:v9.9.9
+- name: notification-controller
+  ref: local.registry/flux/notification-controller:v9.9.9
+`)
+				Expect(fs.MkdirAll("/landscapeDir/flux", 0700)).To(Succeed())
+				Expect(fs.Rename("/components.yaml", "/landscapeDir/flux/components.yaml")).To(Succeed())
+				component, err := NewComponent()
+				Expect(err).NotTo(HaveOccurred())
+				Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
+				data, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-components.yaml")
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(data)).To(ContainSubstring("image: local.registry/flux/source-controller:v9.9.9"))
 			})
 
 			It("should use overridden images from the component vector imageVectorOverwrite", func() {

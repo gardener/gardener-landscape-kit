@@ -1,3 +1,3 @@
 name: provider-aws
-directory: gardener-extensions/provider-aws
+directory: components/gardener-extensions/provider-aws
 componentRef: github.com/gardener/gardener-extension-provider-aws

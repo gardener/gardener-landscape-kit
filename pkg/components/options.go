@@ -22,15 +22,15 @@ import (
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 )
 
-// Options is an interface for options passed to components for generating.
-type Options interface {
+// RepositoryOptions contains repository-wide settings used before component paths are resolved.
+type RepositoryOptions interface {
 	// GetComponentsVector returns the component vector based on the component directory relative to GetTargetPath().
 	GetComponentsVector(string) (utilscomponentvector.Interface, error)
 	// GetRepoRoot returns the path on disk to the root of the repository being generated into
 	// (the value the user passed as TARGET_DIR).
 	GetRepoRoot() string
-	// GetTargetPath returns the path the component should write its content into.
-	// This is the repository root joined with the repository-relative target (base.target or landscape.target).
+	// GetTargetPath returns the configured repository target directory on disk.
+	// For repository settings, this is the repository root joined with base.target or landscape.target.
 	GetTargetPath() string
 	// GetFilesystem returns the filesystem to use.
 	GetFilesystem() afero.Afero
@@ -40,26 +40,45 @@ type Options interface {
 	GetMergeMode() configv1alpha1.MergeMode
 }
 
-// LandscapeOptions is an interface for options passed to components for generating the landscape.
-type LandscapeOptions interface {
-	Options
-
+// LandscapeSettings contains repository-relative landscape information shared by resolution and generation.
+type LandscapeSettings interface {
 	// GetLandscapeURL returns the URL of the landscape git repository.
 	GetLandscapeURL() string
 	// GetLandscapeRef returns the git reference of the landscape repository.
 	GetLandscapeRef() configv1alpha1.SourceRef
 	// GetRelativeBasePath returns the landscape-side path to the base content, i.e. baseLink joined with base.target.
 	GetRelativeBasePath() string
+	// GetBaseLink returns the landscape-side mount path of the base repository.
+	GetBaseLink() string
 	// GetRelativeLandscapePath returns landscape.target — i.e. the
 	// landscape directory within the landscape repository.
 	GetRelativeLandscapePath() string
-	// GetRelativeBaseComponentPath returns the path from a landscape
-	// component directory to the corresponding base component directory,
-	// suitable for kustomize "resources:" entries. componentDir is the
-	// component-specific path beneath DirName (e.g. "gardener/garden").
-	GetRelativeBaseComponentPath(componentDir string) string
 	// GetSourceKind returns the kind of Flux artifact source (GitRepository, OCIRepository).
 	GetSourceKind() configv1alpha1.SourceKind
+}
+
+// RepositoryLandscapeOptions contains repository-wide settings for landscape generation.
+type RepositoryLandscapeOptions interface {
+	RepositoryOptions
+	LandscapeSettings
+}
+
+// Options contains the resolved settings passed by the registry to one component.
+// GetTargetPath is the component's output origin: the repository target or the repository root.
+type Options interface {
+	RepositoryOptions
+	// GetComponentTargetDirectory returns the component directory relative to GetTargetPath().
+	GetComponentTargetDirectory() string
+	// GetComponentRepositoryPath returns the same output directory relative to the repository root.
+	GetComponentRepositoryPath() string
+}
+
+// LandscapeOptions adds a component's resolved Kustomize base reference.
+type LandscapeOptions interface {
+	Options
+	LandscapeSettings
+	// GetRelativeBaseComponentPath returns the Kustomize reference from this component to its base.
+	GetRelativeBaseComponentPath() string
 }
 
 type options struct {
@@ -73,15 +92,19 @@ type options struct {
 
 // GetComponentsVector returns the component vector based on the given component dir.
 func (o *options) GetComponentsVector(relativeComponentDir string) (utilscomponentvector.Interface, error) {
+	return getComponentsVector(o.componentVector, o, relativeComponentDir)
+}
+
+func getComponentsVector(vector utilscomponentvector.Interface, opts RepositoryOptions, relativeComponentDir string) (utilscomponentvector.Interface, error) {
 	if relativeComponentDir != "" {
-		localComponents, err := readLocalComponentsFile(o.filesystem, o.logger, filepath.Join(o.GetTargetPath(), relativeComponentDir))
+		localComponents, err := readLocalComponentsFile(opts.GetFilesystem(), opts.GetLogger(), filepath.Join(opts.GetTargetPath(), relativeComponentDir))
 		if err != nil {
 			return nil, err
 		}
-		return utilscomponentvector.MergeAndValidateComponents(o.componentVector, localComponents)
+		return utilscomponentvector.MergeAndValidateComponents(vector, localComponents)
 	}
 
-	return o.componentVector, nil
+	return vector, nil
 }
 
 // GetRepoRoot returns the on-disk path to the root of the repository being generated into.
@@ -89,7 +112,7 @@ func (o *options) GetRepoRoot() string {
 	return o.repoRoot
 }
 
-// GetTargetPath returns the path the component should write its content into.
+// GetTargetPath returns the configured repository target directory on disk.
 func (o *options) GetTargetPath() string {
 	return o.targetPath
 }
@@ -109,12 +132,11 @@ func (o *options) GetMergeMode() configv1alpha1.MergeMode {
 	return o.mergeMode
 }
 
-// NewOptions returns a new Options instance for `glk generate base`.
+// NewOptions returns repository settings for `glk generate base`.
 //
 // opts.TargetDirPath is treated as the on-disk root of the base repository being generated into.
-// The component target directory is repoRoot/<base.target>.
-// For landscape generation, NewLandscapeOptions overrides this with landscape-specific paths.
-func NewOptions(opts *generateoptions.Options, fs afero.Afero) (Options, error) {
+// The registry resolves component-specific directories relative to these settings.
+func NewOptions(opts *generateoptions.Options, fs afero.Afero) (RepositoryOptions, error) {
 	repoRoot := path.Clean(opts.TargetDirPath)
 	targetPath := path.Join(repoRoot, opts.Config.Repositories.Base.Target)
 
@@ -146,7 +168,7 @@ type overrideSource struct {
 }
 
 // configuredOverrides resolves configured override paths against repoRoot.
-// Returns sources marked as required-to-exist.
+// Every configured file must exist.
 func configuredOverrides(paths []string, repoRoot string) []overrideSource {
 	sources := make([]overrideSource, 0, len(paths))
 	for _, p := range paths {
@@ -156,7 +178,7 @@ func configuredOverrides(paths []string, repoRoot string) []overrideSource {
 }
 
 // loadComponentVector reads zero or more components.yaml override files (later sources override earlier ones) on top of the default component vector embedded in the binary.
-// Sources marked requireExists return an error when missing; others are silently skipped.
+// Missing configured files are errors; optional component-local files are read separately.
 func loadComponentVector(opts *generateoptions.Options, fs afero.Afero, sources ...overrideSource) (utilscomponentvector.Interface, error) {
 	var customComponentVectors [][]byte
 	for _, s := range sources {
@@ -207,7 +229,7 @@ func readComponentsFile(opts *generateoptions.Options, fs afero.Afero, src overr
 }
 
 type landscapeOptions struct {
-	Options
+	RepositoryOptions
 
 	landscape  *configv1alpha1.LandscapeRepositoryConfig
 	baseTarget string
@@ -228,6 +250,8 @@ func (l *landscapeOptions) GetRelativeBasePath() string {
 	return path.Join(l.landscape.BaseLink, l.baseTarget)
 }
 
+func (l *landscapeOptions) GetBaseLink() string { return l.landscape.BaseLink }
+
 // GetRelativeLandscapePath returns landscape.target
 // This is the landscape directory within the landscape repository.
 func (l *landscapeOptions) GetRelativeLandscapePath() string {
@@ -242,30 +266,13 @@ func (l *landscapeOptions) GetSourceKind() configv1alpha1.SourceKind {
 	return l.landscape.Kind
 }
 
-// GetRelativeBaseComponentPath returns the path from a landscape component
-// directory to the corresponding base component directory, suitable for kustomize "resources:" entries.
-// Both endpoints are relative to the landscape repository root:
-// the landscape side at landscape.target/components/<dir>,
-// the base side at path.Join(landscape.baseLink, base.target)/components/<dir>.
-func (l *landscapeOptions) GetRelativeBaseComponentPath(componentDir string) string {
-	// The leading "/" provides a guaranteed common anchor to filepath.Rel, which makes both inputs absolute paths.
-	from := path.Join("/", l.landscape.Target, DirName, componentDir)
-	to := path.Join("/", l.landscape.BaseLink, l.baseTarget, DirName, componentDir)
-	rel, err := filepath.Rel(from, to)
-	if err != nil {
-		// from/to are both absolute and well-formed; this should never error.
-		return path.Join(l.landscape.BaseLink, l.baseTarget, DirName, componentDir)
-	}
-	return rel
-}
-
-// NewLandscapeOptions returns a new LandscapeOptions instance.
+// NewLandscapeOptions returns repository settings for landscape generation.
 //
 // opts.TargetDirPath is the on-disk root of the landscape repository.
 // Both the base and the landscape components files are read from inside this repository, as specified in the configuration:
-// the former at path.Join(landscape.baseLink, base.target) (where the base content is mounted), the latter at landscape.target.
+// base componentsFiles are relative to landscape.baseLink; landscape componentsFiles are relative to the landscape repository root.
 // The landscape override is applied last so it takes precedence.
-func NewLandscapeOptions(opts *generateoptions.Options, fs afero.Afero) (LandscapeOptions, error) {
+func NewLandscapeOptions(opts *generateoptions.Options, fs afero.Afero) (RepositoryLandscapeOptions, error) {
 	repoRoot := path.Clean(opts.TargetDirPath)
 	landscape := opts.Config.Repositories.Landscape
 	base := opts.Config.Repositories.Base
@@ -280,8 +287,8 @@ func NewLandscapeOptions(opts *generateoptions.Options, fs afero.Afero) (Landsca
 	}
 
 	return &landscapeOptions{
-		Options:    newOptions(opts, fs, repoRoot, path.Join(repoRoot, landscape.Target), componentVector),
-		landscape:  landscape,
-		baseTarget: base.Target,
+		RepositoryOptions: newOptions(opts, fs, repoRoot, path.Join(repoRoot, landscape.Target), componentVector),
+		landscape:         landscape,
+		baseTarget:        base.Target,
 	}, nil
 }

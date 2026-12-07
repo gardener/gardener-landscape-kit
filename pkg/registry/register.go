@@ -79,7 +79,7 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 	}
 
 	for _, component := range orderedComponents.AllFromFront() {
-		if err := registry.RegisterComponent(log, component); err != nil {
+		if err := registry.RegisterComponent(log, component, components.ResolveComponentDirectory(component.GetComponentMetadata(), "")); err != nil {
 			return fmt.Errorf("failed to register component: %w", err)
 		}
 	}

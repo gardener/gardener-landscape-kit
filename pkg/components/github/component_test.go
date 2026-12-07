@@ -19,6 +19,7 @@ import (
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	. "github.com/gardener/gardener-landscape-kit/pkg/components/github"
+	componenttest "github.com/gardener/gardener-landscape-kit/pkg/components/test"
 )
 
 func mustNewComponent() components.Interface {
@@ -59,9 +60,9 @@ var _ = Describe("Component Generation", func() {
 				}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(generateOpts.Config)
 
-				var err error
-				opts, err = components.NewOptions(generateOpts, memFs)
+				repositoryOpts, err := components.NewOptions(generateOpts, memFs)
 				Expect(err).NotTo(HaveOccurred())
+				opts = componenttest.Options(mustNewComponent(), repositoryOpts)
 			})
 
 			It("writes both .github files at the repository root", func() {
@@ -175,8 +176,9 @@ var _ = Describe("Component Generation", func() {
 
 				opts, err := components.NewOptions(generateOpts, memFs)
 				Expect(err).NotTo(HaveOccurred())
+				componentOpts := componenttest.Options(mustNewComponent(), opts)
 
-				Expect(mustNewComponent().GenerateBase(components.NewContext(), opts)).To(Succeed())
+				Expect(mustNewComponent().GenerateBase(components.NewContext(), componentOpts)).To(Succeed())
 
 				for _, p := range []string{
 					"/repo/.github/actions/glk/action.yaml",
@@ -204,9 +206,9 @@ var _ = Describe("Component Generation", func() {
 				}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(generateOpts.Config)
 
-				var err error
-				opts, err = components.NewLandscapeOptions(generateOpts, memFs)
+				repositoryOpts, err := components.NewLandscapeOptions(generateOpts, memFs)
 				Expect(err).NotTo(HaveOccurred())
+				opts = componenttest.LandscapeOptions(mustNewComponent(), repositoryOpts)
 			})
 
 			It("writes both .github files two levels up at the repository root", func() {

@@ -15,6 +15,7 @@ import (
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	. "github.com/gardener/gardener-landscape-kit/pkg/components/gardener/virtual-garden-access"
+	componenttest "github.com/gardener/gardener-landscape-kit/pkg/components/test"
 )
 
 var _ = Describe("Component Generation", func() {
@@ -36,7 +37,7 @@ var _ = Describe("Component Generation", func() {
 	})
 
 	Describe("#GenerateBase", func() {
-		var opts components.Options
+		var opts components.RepositoryOptions
 
 		BeforeEach(func() {
 			var err error
@@ -47,7 +48,7 @@ var _ = Describe("Component Generation", func() {
 		It("should generate the component base", func() {
 			component, err := NewComponent()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(component.GenerateBase(components.NewContext(), opts)).To(Succeed())
+			Expect(component.GenerateBase(components.NewContext(), componenttest.Options(component, opts))).To(Succeed())
 
 			for _, file := range []string{
 				"/repo/baseDir/.glk/defaults/components/gardener/virtual-garden-access/virtual-garden-access-flux.yaml",
@@ -82,12 +83,12 @@ var _ = Describe("Component Generation", func() {
 			v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(generateOpts.Config)
 		})
 
-		It("should generate only the flux kustomization into the landscape dir", func() {
+		It("generates landscape manifests without writing to the base repository", func() {
 			component, err := NewComponent()
 			Expect(err).NotTo(HaveOccurred())
 			landscapeOpts, err := components.NewLandscapeOptions(generateOpts, fs)
 			Expect(err).ToNot(HaveOccurred())
-			Expect(component.GenerateLandscape(components.NewContext(), landscapeOpts)).To(Succeed())
+			Expect(component.GenerateLandscape(components.NewContext(), componenttest.LandscapeOptions(component, landscapeOpts))).To(Succeed())
 
 			exists, err := fs.DirExists("/repo/baseDir")
 			Expect(err).ToNot(HaveOccurred())

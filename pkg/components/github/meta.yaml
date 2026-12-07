@@ -1,2 +1,3 @@
 name: github
 directory: .github
+directoryAtRepositoryRoot: true
