@@ -398,6 +398,27 @@ spec:
 		Entry("multiple current-directory segments", ".//./"),
 	)
 
+	It("reads custom component-local overrides relative to an absolute repository target", func() {
+		_, _, landscape := newOptions()
+		fs := landscape.GetFilesystem()
+		const directory = "/repo/landscapes/local/components/custom"
+		Expect(fs.MkdirAll(directory, 0700)).To(Succeed())
+		Expect(fs.WriteFile(path.Join(directory, "component-name"), []byte("github.com/gardener/gardener"), 0600)).To(Succeed())
+		Expect(fs.WriteFile(path.Join(directory, "components.yaml"), []byte(`components:
+- name: github.com/gardener/gardener
+  resources:
+    operator:
+      helmChart:
+        repository: registry.example.org/custom/operator
+        tag: v1.100.0
+`), 0600)).To(Succeed())
+		Expect(fs.WriteFile(path.Join(directory, "chart.txt.tpl"), []byte("{{ .resources.operator.helmChart.tag }}"), 0600)).To(Succeed())
+		Expect(New(nil, nil).GenerateLandscape(landscape)).To(Succeed())
+		content, err := fs.ReadFile(path.Join(directory, "chart.txt"))
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(content)).To(Equal("v1.100.0"))
+	})
+
 	It("rejects symlinked output before generating any components", func() {
 		config, _, _ := newOptions(
 			v1alpha1.ComponentConfiguration{Name: "flux"},
