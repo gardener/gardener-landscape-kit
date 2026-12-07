@@ -65,7 +65,7 @@ func WriteKustomizationComponent(objects map[string][]byte, baseDir, componentDi
 
 // WriteLandscapeComponentsKustomizations discovers component Flux manifests from disk under components/.
 // Generated and manually placed components use the same discovery tree.
-func WriteLandscapeComponentsKustomizations(options components.Options) error {
+func WriteLandscapeComponentsKustomizations(options components.RepositoryOptions) error {
 	fs := options.GetFilesystem()
 	targetDir := options.GetTargetPath()
 	componentsDir := filepath.Join(targetDir, components.DirName)

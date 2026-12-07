@@ -63,6 +63,8 @@ func (o *fakeOptions) GetTargetPath() string                  { return o.targetP
 func (o *fakeOptions) GetFilesystem() afero.Afero             { return o.fs }
 func (o *fakeOptions) GetLogger() logr.Logger                 { return o.logger }
 func (o *fakeOptions) GetMergeMode() configv1alpha1.MergeMode { return "" }
+func (o *fakeOptions) GetComponentTargetDirectory() string    { return "" }
+func (o *fakeOptions) GetComponentRepositoryPath() string     { return "" }
 
 // fakeLandscapeOptions wraps fakeOptions and also implements components.LandscapeOptions.
 type fakeLandscapeOptions struct {
@@ -73,10 +75,11 @@ func (o *fakeLandscapeOptions) GetLandscapeURL() string { return "" }
 func (o *fakeLandscapeOptions) GetLandscapeRef() configv1alpha1.SourceRef {
 	return configv1alpha1.SourceRef{}
 }
-func (o *fakeLandscapeOptions) GetRelativeBasePath() string                  { return "" }
-func (o *fakeLandscapeOptions) GetRelativeLandscapePath() string             { return "" }
-func (o *fakeLandscapeOptions) GetRelativeBaseComponentPath(_ string) string { return "" }
-func (o *fakeLandscapeOptions) GetSourceKind() configv1alpha1.SourceKind     { return "" }
+func (o *fakeLandscapeOptions) GetRelativeBasePath() string              { return "" }
+func (o *fakeLandscapeOptions) GetBaseLink() string                      { return "" }
+func (o *fakeLandscapeOptions) GetRelativeLandscapePath() string         { return "" }
+func (o *fakeLandscapeOptions) GetRelativeBaseComponentPath() string     { return "" }
+func (o *fakeLandscapeOptions) GetSourceKind() configv1alpha1.SourceKind { return "" }
 
 // newFakeContext wraps a single component context under the given name.
 func newFakeContext(name string, compCtx components.ComponentContext) *fakeContext {

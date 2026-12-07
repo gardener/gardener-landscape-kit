@@ -20,3 +20,8 @@ To regenerate these mock component descriptors, you can run `make generate-ocm-t
 You may want to adjust the configuration file at `pkg/ocm/components/testdata/generator/config.yaml` before running the command to specify different component versions or other parameters.
 It should only be necessary if there are new features introduced in the OCM component descriptors or if some new test scenarios may not be covered by the existing test data.
 It is expected that the image references checked in the tests of `pkg/ocm/components/components_test.go` have to be updated accordingly after regenerating the test data if the component versions have changed.
+
+## Component Generation Tests
+
+`components.NewRepositoryOptions` and `NewRepositoryLandscapeOptions` return repository-wide settings, not options that can be passed directly to a component.
+Direct component tests use `pkg/utils/test.ComponentOptions` or `ComponentLandscapeOptions` to resolve the metadata defaults and supply component-specific options.

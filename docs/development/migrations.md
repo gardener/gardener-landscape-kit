@@ -95,7 +95,7 @@ Add a `migrations` entry to the component's `meta.yaml`:
 
 ```yaml
 name: garden
-directory: gardener/garden
+directory: $COMPONENTS_ROOT/gardener/garden
 componentRef: github.com/gardener/gardener
 
 migrations:
