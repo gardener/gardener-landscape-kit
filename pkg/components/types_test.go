@@ -15,6 +15,7 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 var _ = Describe("Types", func() {
@@ -74,11 +75,11 @@ var _ = Describe("Types", func() {
 		})
 
 		Describe("#GetFilesystem", func() {
-			It("should return the filesystem", func() {
+			It("should return the filesystem with a repository write boundary", func() {
 				componentOpts, err := components.NewOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(componentOpts.GetFilesystem()).To(Equal(fs))
+				Expect(componentOpts.GetFilesystem()).To(Equal(files.WithWriteRoot(fs, componentOpts.GetRepoRoot())))
 			})
 		})
 
@@ -389,7 +390,7 @@ var _ = Describe("Types", func() {
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
 				Expect(result.GetTargetPath()).To(Equal("/path/to/target"))
-				Expect(result.GetFilesystem()).To(Equal(fs))
+				Expect(result.GetFilesystem()).To(Equal(files.WithWriteRoot(fs, result.GetRepoRoot())))
 				Expect(result.GetLogger()).To(Equal(logger))
 			})
 		})
@@ -520,7 +521,7 @@ var _ = Describe("Types", func() {
 				Expect(result).NotTo(BeNil())
 				Expect(result.GetTargetPath()).To(Equal("/path/to/target/landscape"))
 				Expect(result.GetRepoRoot()).To(Equal("/path/to/target"))
-				Expect(result.GetFilesystem()).To(Equal(fs))
+				Expect(result.GetFilesystem()).To(Equal(files.WithWriteRoot(fs, result.GetRepoRoot())))
 				Expect(result.GetLandscapeURL()).To(Equal("https://github.com/example/repo.git"))
 				Expect(result.GetLandscapeRef()).To(Equal(opts.Config.Repositories.Landscape.Ref))
 				Expect(result.GetRelativeBasePath()).To(Equal("base"))

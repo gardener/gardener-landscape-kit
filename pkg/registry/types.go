@@ -102,6 +102,11 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 }
 
 func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
+	for _, output := range []string{opts.GetTargetPath(), filepath.Join(opts.GetTargetPath(), files.GLKSystemDirName)} {
+		if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+			return nil, err
+		}
+	}
 	paths := make(map[string]components.ComponentPaths, len(r.directories))
 	outputPaths := make(map[string]string, len(r.directories))
 	for _, name := range slices.Sorted(maps.Keys(r.directories)) {
@@ -111,6 +116,14 @@ func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]c
 			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
 		}
 		paths[name] = resolved
+		for _, output := range []string{
+			filepath.Join(resolved.OutputRoot, resolved.Directory),
+			filepath.Join(resolved.OutputRoot, files.GLKSystemDirName, files.DefaultDirName, resolved.Directory),
+		} {
+			if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+				return nil, fmt.Errorf("validate output for component %q: %w", name, err)
+			}
+		}
 		if directory.Path != "" {
 			outputPaths[name] = resolved.RepositoryPath
 		}

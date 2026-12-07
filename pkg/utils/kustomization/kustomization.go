@@ -69,6 +69,9 @@ func ValidateLandscapeDiscovery(options components.RepositoryOptions, fluxEnable
 		return nil
 	}
 	filename := filepath.Join(options.GetTargetPath(), components.DirName, FluxKustomizationFileName)
+	if err := files.ValidateWritePath(options.GetFilesystem(), options.GetRepoRoot(), filepath.Dir(filename)); err != nil {
+		return err
+	}
 	leaf, err := options.GetFilesystem().Exists(filename)
 	if err != nil {
 		return fmt.Errorf("check discovery root %q: %w", filename, err)

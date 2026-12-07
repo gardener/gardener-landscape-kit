@@ -85,9 +85,7 @@ func validateRepositories(repos *configv1alpha1.RepositoriesConfig, fldPath *fie
 
 	if repos.Base != nil {
 		basePath := fldPath.Child("base")
-		if path.IsAbs(repos.Base.Target) {
-			allErrs = append(allErrs, field.Invalid(basePath.Child("target"), repos.Base.Target, "target must be a relative path within the base repository"))
-		}
+		allErrs = append(allErrs, validateRepositoryPath(repos.Base.Target, basePath.Child("target"))...)
 		allErrs = append(allErrs, validateComponentsFiles(repos.Base.ComponentsFiles, basePath.Child("componentsFiles"))...)
 	}
 
@@ -120,18 +118,30 @@ func validateRepositories(repos *configv1alpha1.RepositoriesConfig, fldPath *fie
 
 		if strings.TrimSpace(repos.Landscape.BaseLink) == "" {
 			allErrs = append(allErrs, field.Required(lsPath.Child("baseLink"), "baseLink must be specified"))
-		} else if path.IsAbs(repos.Landscape.BaseLink) {
-			allErrs = append(allErrs, field.Invalid(lsPath.Child("baseLink"), repos.Landscape.BaseLink, "baseLink must be a relative path within the landscape repository"))
+		} else {
+			allErrs = append(allErrs, validateRepositoryPath(repos.Landscape.BaseLink, lsPath.Child("baseLink"))...)
 		}
 
-		if strings.TrimSpace(repos.Landscape.Target) != "" && path.IsAbs(repos.Landscape.Target) {
-			allErrs = append(allErrs, field.Invalid(lsPath.Child("target"), repos.Landscape.Target, "target must be a relative path within the landscape repository"))
-		}
+		allErrs = append(allErrs, validateRepositoryPath(repos.Landscape.Target, lsPath.Child("target"))...)
 
 		allErrs = append(allErrs, validateComponentsFiles(repos.Landscape.ComponentsFiles, lsPath.Child("componentsFiles"))...)
 	}
 
 	return allErrs
+}
+
+func validateRepositoryPath(directory string, fldPath *field.Path) field.ErrorList {
+	invalid := path.IsAbs(directory) || strings.ContainsRune(directory, '\\')
+	for _, character := range directory {
+		invalid = invalid || unicode.IsControl(character)
+	}
+	for segment := range strings.SplitSeq(directory, "/") {
+		invalid = invalid || segment == ".." || segment == ".git" || segment == ".glk"
+	}
+	if invalid {
+		return field.ErrorList{field.Invalid(fldPath, directory, "must be a relative path within the repository without parent traversal, .git or .glk segments, backslashes, or control characters")}
+	}
+	return nil
 }
 
 func validateComponentsFiles(paths []string, fldPath *field.Path) field.ErrorList {

@@ -69,6 +69,11 @@ A `.` segment is allowed for normalization, for example `./custom/operator`, but
 cannot override the `components/` root. Overrides always resolve to a subdirectory of `components/`.
 Enabled components cannot have equal or overlapping output directories, including conflicts with
 another component's default directory.
+Repository targets and `baseLink` also reject parent traversal, `.git` and `.glk` segments,
+backslashes, and control characters. Generated writes are confined to the repository root;
+symlinks in output directories, files, and `.glk/defaults` paths are rejected, including links
+to another location inside the repository. This protection is always enabled. Reads through
+a symlink-mounted base repository remain supported, but generation cannot write through it.
 
 ## Migrating an existing landscape
 

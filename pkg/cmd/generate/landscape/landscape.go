@@ -120,7 +120,7 @@ func run(_ context.Context, opts *options.Options) error {
 		return fmt.Errorf("failed to generate landscape components: %w", err)
 	}
 
-	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), fs); err != nil {
+	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), componentOpts.GetFilesystem()); err != nil {
 		return fmt.Errorf("failed to write component vector metadata: %w", err)
 	}
 

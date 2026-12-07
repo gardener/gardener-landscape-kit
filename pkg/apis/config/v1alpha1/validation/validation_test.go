@@ -55,6 +55,29 @@ var _ = Describe("Validation", func() {
 		})
 
 		Context("Repositories Configuration", func() {
+			DescribeTable("rejects unsafe repository paths", func(directory string) {
+				conf := &v1alpha1.LandscapeKitConfiguration{Repositories: &v1alpha1.RepositoriesConfig{
+					Base: &v1alpha1.BaseRepositoryConfig{Target: directory},
+					Landscape: &v1alpha1.LandscapeRepositoryConfig{
+						Kind: v1alpha1.KindGitRepository, URL: "https://example.org/repo",
+						Ref: v1alpha1.SourceRef{Branch: new("main")}, Target: directory, BaseLink: directory,
+					},
+				}}
+				errors := ValidateLandscapeKitConfiguration(conf)
+				Expect(errors).To(HaveLen(3))
+				for _, err := range errors {
+					Expect(err.Type).To(Equal(field.ErrorTypeInvalid))
+				}
+			},
+				Entry("absolute", "/outside"),
+				Entry("parent traversal", "../outside"),
+				Entry("normalized traversal", "content/../outside"),
+				Entry("backslash", `content\outside`),
+				Entry("control character", "content\x00outside"),
+				Entry("Git metadata", "content/.git"),
+				Entry("GLK metadata", ".glk/content"),
+			)
+
 			It("should pass with a valid configuration", func() {
 				conf := &v1alpha1.LandscapeKitConfiguration{
 					Repositories: &v1alpha1.RepositoriesConfig{
