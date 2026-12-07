@@ -114,11 +114,11 @@ var _ = Describe("Component Generation", func() {
 
 			content, err := fs.ReadFile("/repo/landscapeDir/components/gardener/operator/flux-kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("path: landscapeDir/components/gardener/operator"))
+			Expect(string(content)).To(ContainSubstring(`path: "landscapeDir/components/gardener/operator"`))
 
 			content, err = fs.ReadFile("/repo/landscapeDir/components/gardener/operator/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("- ../../../../baseDir/components/gardener/operator"))
+			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener/operator"`))
 		})
 
 		DescribeTable("should generate correct kustomized build output",

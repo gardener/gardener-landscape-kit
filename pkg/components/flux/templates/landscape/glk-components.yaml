@@ -5,7 +5,7 @@ metadata:
   namespace: flux-system
 spec:
   interval: 30m0s
-  path: {{ .components_path }}
+  path: {{ .components_path | quote }}
   prune: true
   sourceRef:
     kind: {{ .sourceKind }}
