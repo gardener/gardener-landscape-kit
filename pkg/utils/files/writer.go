@@ -6,8 +6,10 @@ package files
 
 import (
 	"bytes"
+	"maps"
 	"os"
 	"path"
+	"slices"
 
 	"github.com/spf13/afero"
 
@@ -47,6 +49,7 @@ func isSecret(contents []byte) bool {
 // If the manifest file already exists, it patches changes from the new default.
 // Additionally, it maintains a default version of the manifest in a separate directory for future diff checks.
 func WriteObjectsToFilesystem(objects map[string][]byte, rootDir, relativeFilePath string, fs afero.Afero, mode configv1alpha1.MergeMode) error {
+	fileNames := slices.Sorted(maps.Keys(objects))
 	if err := fs.MkdirAll(path.Join(rootDir, relativeFilePath), 0700); err != nil {
 		return err
 	}
@@ -54,7 +57,8 @@ func WriteObjectsToFilesystem(objects map[string][]byte, rootDir, relativeFilePa
 		return err
 	}
 
-	for fileName, object := range objects {
+	for _, fileName := range fileNames {
+		object := objects[fileName]
 		filePath := path.Join(relativeFilePath, fileName)
 
 		filePathCurrent := path.Join(rootDir, filePath)

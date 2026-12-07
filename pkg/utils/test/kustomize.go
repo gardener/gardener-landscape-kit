@@ -11,6 +11,7 @@ import (
 	"github.com/go-logr/logr"
 	"github.com/spf13/afero"
 	"sigs.k8s.io/kustomize/api/krusty"
+	kustomizetypes "sigs.k8s.io/kustomize/api/types"
 	"sigs.k8s.io/kustomize/kyaml/filesys"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
@@ -59,6 +60,7 @@ func (fsa filesystemAdapter) ReadDir(path string) ([]string, error) {
 }
 
 func (fsa filesystemAdapter) CleanedAbs(path string) (filesys.ConfirmedDir, string, error) {
+	path = filepath.Clean(path)
 	if fsa.IsDir(path) {
 		return filesys.ConfirmedDir(path), "", nil
 	}
@@ -79,6 +81,11 @@ func (fsa filesystemAdapter) RemoveAll(path string) error {
 }
 
 func (fsa filesystemAdapter) ReadFile(path string) ([]byte, error) {
+	// MemMapFs allows reading directories as empty files. Match an on-disk filesystem
+	// so Kustomize recognizes directory resources and loads their Kustomizations.
+	if fsa.IsDir(path) {
+		return nil, fmt.Errorf("cannot read directory %q as a file", path)
+	}
 	return fsa.afero.ReadFile(path)
 }
 
@@ -92,8 +99,18 @@ func (fsa filesystemAdapter) WriteFile(path string, data []byte) error {
 
 // KustomizeDir runs kustomize build on the given path using the provided afero filesystem
 func KustomizeDir(fs afero.Afero, path string) ([]byte, error) {
+	return kustomizeDir(fs, path, kustomizetypes.LoadRestrictionsRootOnly)
+}
+
+// KustomizeFluxDir uses Flux's load restrictions: references may leave spec.path within the source artifact.
+func KustomizeFluxDir(fs afero.Afero, path string) ([]byte, error) {
+	return kustomizeDir(fs, path, kustomizetypes.LoadRestrictionsNone)
+}
+
+func kustomizeDir(fs afero.Afero, path string, restrictions kustomizetypes.LoadRestrictions) ([]byte, error) {
 	fSys := &filesystemAdapter{afero: fs}
 	opts := krusty.MakeDefaultOptions()
+	opts.LoadRestrictions = restrictions
 	k := krusty.MakeKustomizer(opts)
 	resMap, err := k.Run(fSys, path)
 	if err != nil {

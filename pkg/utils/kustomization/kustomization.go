@@ -54,7 +54,7 @@ func NewKustomization(resources []string, patches []kustomize.Patch) *kustomize.
 // The Kustomization file references all other objects.
 // The objects map will be modified to include the Kustomization file.
 func WriteKustomizationComponent(objects map[string][]byte, baseDir, componentDir string, fs afero.Afero, mode configv1alpha1.MergeMode) error {
-	kustomization := NewKustomization(slices.Collect(maps.Keys(objects)), nil)
+	kustomization := NewKustomization(slices.Sorted(maps.Keys(objects)), nil)
 	content, err := yaml.Marshal(kustomization)
 	if err != nil {
 		return err
@@ -63,8 +63,8 @@ func WriteKustomizationComponent(objects map[string][]byte, baseDir, componentDi
 	return files.WriteObjectsToFilesystem(objects, baseDir, componentDir, fs, mode)
 }
 
-// WriteLandscapeComponentsKustomizations traverses through the generated components directory and adds
-// Kustomize kustomization.yaml files for each level until each component leaf node containing a Flux Kustomization is reached.
+// WriteLandscapeComponentsKustomizations discovers component Flux manifests from disk under components/.
+// Generated and manually placed components use the same discovery tree.
 func WriteLandscapeComponentsKustomizations(options components.Options) error {
 	fs := options.GetFilesystem()
 	targetDir := options.GetTargetPath()
@@ -82,26 +82,21 @@ func WriteLandscapeComponentsKustomizations(options components.Options) error {
 }
 
 func writeKustomizationsToFileTree(fs afero.Afero, targetDir string, mode configv1alpha1.MergeMode) func(dir string, info os.FileInfo, err error) error {
-	var completedPaths []string
-
 	return func(dir string, info os.FileInfo, err error) error {
 		if err != nil || !info.IsDir() {
 			return err
 		}
-
-		for _, p := range completedPaths {
-			if isCompleted, err := path.Match(p, dir); err != nil || isCompleted {
-				return err
-			}
+		if dir != filepath.Join(targetDir, components.DirName) && strings.HasPrefix(info.Name(), ".") {
+			return filepath.SkipDir
 		}
 
-		exists, err := fs.Exists(path.Join(dir, FluxKustomizationFileName))
+		exists, err := fs.Exists(filepath.Join(dir, FluxKustomizationFileName))
 		if err != nil {
 			return err
 		}
 		if exists {
-			completedPaths = append(completedPaths, dir+"/*")
-			return nil
+			// Leave the component's workload Kustomization and its descendants untouched.
+			return filepath.SkipDir
 		}
 
 		subDirs, err := fs.ReadDir(dir)
@@ -110,22 +105,24 @@ func writeKustomizationsToFileTree(fs afero.Afero, targetDir string, mode config
 		}
 		var directories []string
 		for _, subDir := range subDirs {
-			if subDir.IsDir() {
-				exists, err := fs.Exists(path.Join(dir, subDir.Name(), FluxKustomizationFileName))
+			if subDir.IsDir() && !strings.HasPrefix(subDir.Name(), ".") {
+				exists, err := fs.Exists(filepath.Join(dir, subDir.Name(), FluxKustomizationFileName))
 				if err != nil {
 					return err
 				}
 				if exists {
 					directories = append(directories, path.Join(subDir.Name(), FluxKustomizationFileName))
-					completedPaths = append(completedPaths, path.Join(dir, subDir.Name(), "*"))
 				} else {
 					directories = append(directories, subDir.Name())
 				}
 			}
 		}
 
-		relativePath, _ := strings.CutPrefix(dir, targetDir)
-		return writeKustomizationFile(fs, targetDir, relativePath, directories, mode)
+		relativePath, err := filepath.Rel(targetDir, dir)
+		if err != nil {
+			return err
+		}
+		return writeKustomizationFile(fs, targetDir, filepath.ToSlash(relativePath), directories, mode)
 	}
 }
 
@@ -135,7 +132,18 @@ func writeKustomizationFile(fs afero.Afero, landscapeDir, relativePath string, d
 		objects = make(map[string][]byte)
 	)
 
-	objects[KustomizationFileName], err = yaml.Marshal(NewKustomization(directories, nil))
+	// Preserve an explicit empty resources list: Kustomize rejects metadata-only files.
+	if directories == nil {
+		directories = []string{}
+	}
+	objects[KustomizationFileName], err = yaml.Marshal(struct {
+		kustomize.TypeMeta `json:",inline"`
+
+		Resources []string `json:"resources"`
+	}{
+		TypeMeta:  kustomize.TypeMeta{APIVersion: kustomize.KustomizationVersion, Kind: kustomize.KustomizationKind},
+		Resources: directories,
+	})
 	if err != nil {
 		return err
 	}
