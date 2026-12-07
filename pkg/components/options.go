@@ -20,6 +20,7 @@ import (
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 // RepositoryOptions contains repository-wide settings used before component paths are resolved.
@@ -155,7 +156,7 @@ func newOptions(opts *generateoptions.Options, fs afero.Afero, repoRoot, targetP
 		componentVector: componentVector,
 		repoRoot:        repoRoot,
 		targetPath:      targetPath,
-		filesystem:      fs,
+		filesystem:      files.WithWriteRoot(fs, repoRoot),
 		logger:          opts.Log,
 		mergeMode:       *opts.Config.MergeMode,
 	}

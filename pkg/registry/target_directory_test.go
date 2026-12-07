@@ -5,6 +5,7 @@
 package registry_test
 
 import (
+	"os"
 	"path"
 	"path/filepath"
 
@@ -216,6 +217,32 @@ var _ = Describe("Component target directories", func() {
 		build, err := componenttest.KustomizeDir(landscape.GetFilesystem(), "/repo/components")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(build)).To(ContainSubstring("path: components/custom/garden"))
+	})
+
+	It("rejects symlinked output before generating any components", func() {
+		config, _, _ := newOptions(
+			v1alpha1.ComponentConfiguration{Name: "flux"},
+			v1alpha1.ComponentConfiguration{Name: "garden", TargetDirectory: "custom/garden"},
+		)
+		sandbox := GinkgoT().TempDir()
+		repo := filepath.Join(sandbox, "repo")
+		outside := filepath.Join(sandbox, "outside")
+		Expect(os.MkdirAll(filepath.Join(repo, "landscapes/local/components"), 0700)).To(Succeed())
+		Expect(os.MkdirAll(outside, 0700)).To(Succeed())
+		Expect(os.Symlink(outside, filepath.Join(repo, "landscapes/local/components/custom"))).To(Succeed())
+		landscape, err := components.NewRepositoryLandscapeOptions(&generateoptions.Options{
+			Options: &cmd.Options{Log: logr.Discard()}, Config: config, TargetDirPath: repo,
+		}, afero.Afero{Fs: afero.NewOsFs()})
+		Expect(err).NotTo(HaveOccurred())
+		vector, err := landscape.GetComponentsVector("")
+		Expect(err).NotTo(HaveOccurred())
+		reg := newReg(nil, vector, nil)
+		Expect(RegisterAllComponents(logr.Discard(), reg, config)).To(Succeed())
+		Expect(reg.GenerateLandscape(landscape)).To(MatchError(ContainSubstring("contains symlink")))
+		Expect(landscape.GetFilesystem().Exists(filepath.Join(repo, "landscapes/local/flux"))).To(BeFalse())
+		entries, err := os.ReadDir(outside)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(entries).To(BeEmpty())
 	})
 
 	It("does not overwrite a workload at the discovery root", func() {
