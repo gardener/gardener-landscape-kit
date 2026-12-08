@@ -23,16 +23,6 @@ on:
         required: false
         type: string
         default: 'chore: run gardener-landscape-kit'
-      status-context:
-        description: 'GitHub commit status context name to set on the pushed commit (must match the required check name in branch protection)'
-        required: false
-        type: string
-        default: 'glk-generate / glk'
-      set-commit-status:
-        description: 'Whether to set a GitHub commit status on the pushed commit'
-        required: false
-        type: boolean
-        default: true
       image-base:
         description: Base image for GLK, default is the public registry.
         required: false
@@ -55,8 +45,7 @@ on:
       fork-mode:
         description: >
           When true, the workflow runs in read-only fork mode: it generates but does not push.
-          If the generation produces a diff, the job fails with a descriptive message and posts
-          a failure status to the PR. If there is no diff, it posts a success status.
+          If the generation produces a diff, the job fails with a descriptive message.
         required: false
         type: boolean
         default: false
@@ -76,7 +65,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      statuses: write
 
     steps:
     - name: Checkout PR branch
@@ -113,7 +101,6 @@ jobs:
 
     - name: Commit and push changes
       if: ${{ !inputs.fork-mode }}
-      id: push
       env:
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
         HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -124,22 +111,7 @@ jobs:
         else
           git commit -m "$COMMIT_MESSAGE"
           git push origin "HEAD:$HEAD_REF"
-          echo "pushed=true" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
         fi
-
-    - name: Set status on pushed commit
-      if: ${{ !inputs.fork-mode && inputs.set-commit-status && steps.push.outputs.pushed == 'true' }}
-      env:
-        STATUS_CONTEXT: ${{ inputs.status-context }}
-      run: |
-        payload=$(jq -cn --arg context "$STATUS_CONTEXT" \
-          '{state:"success", context:$context, description:"GLK generation completed"}')
-        curl -sS -X POST \
-          -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-          -H "Accept: application/vnd.github+json" \
-          "${{ github.api_url }}/repos/${{ github.repository }}/statuses/${{ steps.push.outputs.sha }}" \
-          -d "$payload" || true
 
     - name: Check for diff (fork mode)
       if: ${{ inputs.fork-mode }}
@@ -154,26 +126,6 @@ jobs:
         else
           echo "has-diff=false" >> "$GITHUB_OUTPUT"
         fi
-
-    - name: Post status to PR (fork-mode)
-      if: ${{ inputs.fork-mode && inputs.set-commit-status }}
-      env:
-        STATUS_CONTEXT: ${{ inputs.status-context }}
-      run: |
-        if [[ "${{ steps.fork-diff.outputs.has-diff }}" == "true" ]]; then
-          state="failure"
-          description="GLK generation produced a diff. Open PR from the upstream repo (not a fork) or run 'glk generate base -c base/glk-config.yaml ./' manually."
-        else
-          state="success"
-          description="GLK generation produced no diff."
-        fi
-        payload=$(jq -cn --arg state "$state" --arg context "$STATUS_CONTEXT" --arg description "$description" \
-          '{state:$state, context:$context, description:$description}')
-        curl -sS -X POST \
-          -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-          -H "Accept: application/vnd.github+json" \
-          "${{ github.api_url }}/repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}" \
-          -d "$payload" || true
 
     - name: Fail if diff detected (fork mode)
       if: ${{ inputs.fork-mode && steps.fork-diff.outputs.has-diff == 'true' }}
