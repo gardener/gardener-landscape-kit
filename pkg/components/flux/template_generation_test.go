@@ -44,17 +44,22 @@ spec:
 		checkedIn, err := os.ReadFile("templates/landscape/flux-system/gotk-sync.yaml")
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(checkedIn)).To(HaveSuffix(string(generated)))
-		const directory = `landscape #blue: "primary"/flux`
-		rendered, _, err := files.RenderTemplate(generated, "gotk-sync.yaml", map[string]any{
-			"flux_path": directory, "sourceKind": "GitRepository",
-		})
-		Expect(err).NotTo(HaveOccurred())
-		var manifest struct {
-			Spec struct {
-				Path string `json:"path"`
-			} `json:"spec"`
+		for _, directory := range []string{
+			`landscape #blue: "primary"/flux`,
+			"landscape\n  kubeConfig:\n    secretRef:\n      name: injected\n#",
+			"landscape\r\n---\nkind: Secret\n",
+		} {
+			rendered, _, err := files.RenderTemplate(generated, "gotk-sync.yaml", map[string]any{
+				"flux_path": directory, "sourceKind": "GitRepository",
+			})
+			Expect(err).NotTo(HaveOccurred())
+			var manifest struct {
+				Spec struct {
+					Path string `json:"path"`
+				} `json:"spec"`
+			}
+			Expect(yaml.Unmarshal(rendered, &manifest)).To(Succeed())
+			Expect(manifest.Spec.Path).To(Equal("./" + directory))
 		}
-		Expect(yaml.Unmarshal(rendered, &manifest)).To(Succeed())
-		Expect(manifest.Spec.Path).To(Equal("./" + directory))
 	})
 })
