@@ -55,7 +55,7 @@ func renderFilesInDir(templateFS embed.FS, templateDir, currentDir string, vars 
 
 // RenderTemplate renders the given fileContents as a Go text/template using the provided vars.
 func RenderTemplate(fileContents []byte, fileName string, vars map[string]any) ([]byte, string, error) {
-	fileTemplate, err := template.New(fileName).Funcs(sprigin.TxtFuncMap()).Parse(string(fileContents))
+	fileTemplate, err := template.New(fileName).Funcs(sprigin.HermeticTxtFuncMap()).Parse(string(fileContents))
 	if err != nil {
 		return nil, "", fmt.Errorf("error parsing template '%s': %w", fileName, err)
 	}
