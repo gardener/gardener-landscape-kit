@@ -27,7 +27,7 @@ require (
 	k8s.io/component-base v0.37.3
 	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
 	ocm.software/open-component-model/bindings/go v0.26.0
-	oras.land/oras-go/v2 v2.7.0
+	oras.land/oras-go/v2 v2.7.1
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/kustomize/api v0.21.2
 	sigs.k8s.io/kustomize/kyaml v0.21.2
