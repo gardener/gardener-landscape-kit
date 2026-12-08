@@ -21,6 +21,13 @@ on:
           (which will result in the build to see the to-be-released commit, with correct
           commit-digest).
         default: release-commit-objects # exported from prepare.yaml
+    outputs:
+      oci-reference:
+        description: Published GLK image index reference.
+        value: ${{ jobs.oci-images.outputs.oci-reference }}
+      ocm-resource:
+        description: OCM resource describing the GLK image index.
+        value: ${{ jobs.oci-images.outputs.ocm-resource }}
 
 jobs:
   prepare:
@@ -206,5 +213,7 @@ jobs:
       oci-registry: ${{ needs.prepare.outputs.oci-registry }}
       oci-repository: gardener/gardener-landscape-kit
       oci-platforms: linux/arm64,linux/amd64
+      # The release workflow exports this resource after pinning the published index by digest.
+      omit-ocm-fragment: ${{ inputs.mode == 'release' }}
       build-args: |
         BUILD_DATE=${{ needs.build-date.outputs.date }}
