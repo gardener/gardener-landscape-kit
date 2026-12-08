@@ -10,4 +10,4 @@ runs:
     shell: bash
     run: |
       set -eu
-      make generate
+      make prepare-release

@@ -96,7 +96,7 @@ EOF
 prev_sot=$(mktemp)
 trap 'rm -f "$prev_sot" "$ocm_resources_file"' EXIT
 GLK_INDEX=$GLK_INDEX yq '.components[env(GLK_INDEX)].imageVectorOverwrite.images' "$COMPONENTS" > "$prev_sot"
-GLK_INDEX=$GLK_INDEX yq -i '.components[env(GLK_INDEX)].imageVectorOverwrite.images = (.components[env(GLK_INDEX)].imageVectorOverwrite.images | map(select(.name == "flux-cli")))' "$COMPONENTS"
+GLK_INDEX=$GLK_INDEX yq -i --indent 2 -c '.components[env(GLK_INDEX)].imageVectorOverwrite.images = (.components[env(GLK_INDEX)].imageVectorOverwrite.images | map(select(.name == "flux-cli")))' "$COMPONENTS"
 
 ocm_resources_file=$(mktemp)
 echo "[]" > "$ocm_resources_file"
@@ -126,7 +126,7 @@ while IFS= read -r image; do
   glk_tag="$prev_tag"
 
   controller=$controller glk_repo=$glk_repo glk_tag=$glk_tag GLK_INDEX=$GLK_INDEX \
-    yq -i '.components[env(GLK_INDEX)].imageVectorOverwrite.images += [{"name": env(controller), "repository": env(glk_repo), "tag": env(glk_tag)}]' "$COMPONENTS"
+    yq -i --indent 2 -c '.components[env(GLK_INDEX)].imageVectorOverwrite.images += [{"name": env(controller), "repository": env(glk_repo), "tag": env(glk_tag)}]' "$COMPONENTS"
 
   # The gotk-components.yaml template references images by camelCase key (e.g. {{ .images.sourceController.ref }}).
   sed -i "s|image: ${upstream_repo}:${upstream_tag}|image: {{ .images.${resource_key}.ref }}|g" "$GOTK"
