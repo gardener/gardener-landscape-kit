@@ -148,5 +148,6 @@ yq -i '.resources head_comment="Generated from componentvector/components.yaml b
 
 # Sync flux-cli version to GitHub Action definition in dev-setup, replacing whatever version is currently pinned there.
 FLUX_CLI_VERSION=$(yq -e '.components[0].imageVectorOverwrite.images[] | select(.name == "flux-cli") | .tag' $COMPONENTS)
+FLUX_CLI_VERSION=${FLUX_CLI_VERSION%%@*}
 WORKFLOW_FILE="$REPO_ROOT/dev-setup/git-repos/workflow-push-oci.yaml"
 sed -i -E "s|(fluxcd/flux2/action@).+|\1$FLUX_CLI_VERSION|g" "$WORKFLOW_FILE"
