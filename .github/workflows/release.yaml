@@ -39,11 +39,39 @@ jobs:
     with:
       mode: release
 
+  pin-glk-image:
+    if: ${{ github.repository == 'gardener/gardener-landscape-kit' }}
+    needs:
+      - build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: gardener/cc-utils/.github/actions/oci-auth@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
+        with:
+          oci-image-reference: ${{ needs.build.outputs.oci-reference }}
+          gh-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pin published GLK image
+        env:
+          GLK_IMAGE: ${{ needs.build.outputs.oci-reference }}
+          OCM_RESOURCE: ${{ needs.build.outputs.ocm-resource }}
+        run: |
+          set -euo pipefail
+          digest=$(docker buildx imagetools inspect "$GLK_IMAGE" --format '{{json .Manifest}}' | jq -er '.digest')
+          export image_ref="${GLK_IMAGE}@${digest}"
+          printf '%s\n' "$OCM_RESOURCE" | yq '.access.imageReference = strenv(image_ref)' > "$RUNNER_TEMP/glk-image-resource.yaml"
+      - name: Export pinned image resource
+        uses: gardener/cc-utils/.github/actions/export-ocm-fragments@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
+        with:
+          ocm-resources-file: ${{ runner.temp }}/glk-image-resource.yaml
+
   release-to-github-and-bump:
     if: ${{ github.repository == 'gardener/gardener-landscape-kit' }}
     uses: gardener/cc-utils/.github/workflows/release.yaml@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
     needs:
       - build
+      - pin-glk-image
     permissions:
       contents: write
       id-token: write
