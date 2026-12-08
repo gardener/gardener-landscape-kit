@@ -36,7 +36,7 @@ flux create kustomization flux-system \
   --path "{{ .flux_path }}" \
   --source GitRepository/flux-system \
   --export \
-  | sed -e 's|kind: GitRepository|kind: {{ .sourceKind }}|g' \
+  | bash "$REPO_ROOT/hack/flux/flux-kustomization-template.sh" \
   >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml \
 
 # Some post processing is needed because the flux CLI does not accept template variables everywhere.

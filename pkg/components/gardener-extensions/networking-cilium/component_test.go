@@ -93,11 +93,11 @@ var _ = Describe("Component Generation", func() {
 
 			content, err := fs.ReadFile("/repo/landscapeDir/components/gardener-extensions/networking-cilium/flux-kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("path: landscapeDir/components/gardener-extensions/networking-cilium"))
+			Expect(string(content)).To(ContainSubstring(`path: "landscapeDir/components/gardener-extensions/networking-cilium"`))
 
 			content, err = fs.ReadFile("/repo/landscapeDir/components/gardener-extensions/networking-cilium/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("- ../../../../baseDir/components/gardener-extensions/networking-cilium"))
+			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener-extensions/networking-cilium"`))
 		})
 
 		DescribeTable("should generate correct kustomized build output",

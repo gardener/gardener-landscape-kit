@@ -8,7 +8,7 @@ spec:
     kind: {{ .sourceKind }}
     name: flux-system
     namespace: flux-system
-  path: {{ .landscapeComponentPath }}
+  path: {{ .landscapeComponentPath | quote }}
   prune: true
   interval: 30m
   wait: true

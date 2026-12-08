@@ -12,6 +12,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/spf13/afero"
+	"sigs.k8s.io/yaml"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd"
@@ -93,11 +94,38 @@ var _ = Describe("Component Generation", func() {
 
 			content, err := fs.ReadFile("/repo/landscapeDir/components/gardener-extensions/provider-aws/flux-kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("path: landscapeDir/components/gardener-extensions/provider-aws"))
+			Expect(string(content)).To(ContainSubstring(`path: "landscapeDir/components/gardener-extensions/provider-aws"`))
 
 			content, err = fs.ReadFile("/repo/landscapeDir/components/gardener-extensions/provider-aws/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("- ../../../../baseDir/components/gardener-extensions/provider-aws"))
+			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener-extensions/provider-aws"`))
+		})
+
+		It("should not turn a base path into an out-of-tree resource or modify an outside file", func() {
+			// Without quoting, the newline adds /outside.yaml to resources and the
+			// comment hides the component suffix appended to the configured path.
+			generateOpts.Config.Repositories.Landscape.BaseLink = "baseDir\n- /outside.yaml\n#"
+			const sentinel = "outside the generated repository\n"
+			Expect(fs.WriteFile("/outside.yaml", []byte(sentinel), 0600)).To(Succeed())
+			component, err := NewComponent()
+			Expect(err).NotTo(HaveOccurred())
+			opts, err := components.NewLandscapeOptions(generateOpts, fs)
+			Expect(err).NotTo(HaveOccurred())
+
+			// Exercise both initial generation and the three-way merge on regeneration.
+			for range 2 {
+				Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
+				content, err := fs.ReadFile("/repo/landscapeDir/components/gardener-extensions/provider-aws/kustomization.yaml")
+				Expect(err).NotTo(HaveOccurred())
+				var manifest struct {
+					Resources []string `json:"resources"`
+				}
+				Expect(yaml.Unmarshal(content, &manifest)).To(Succeed())
+				Expect(manifest.Resources).To(Equal([]string{opts.GetRelativeBaseComponentPath("gardener-extensions/provider-aws")}))
+				outside, err := fs.ReadFile("/outside.yaml")
+				Expect(err).NotTo(HaveOccurred())
+				Expect(string(outside)).To(Equal(sentinel))
+			}
 		})
 
 		DescribeTable("should generate correct kustomized build output",

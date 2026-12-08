@@ -92,11 +92,11 @@ var _ = Describe("Component Generation", func() {
 
 			content, err := fs.ReadFile("/repo/landscapeDir/components/virtual-garden/garden-config/flux-kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("path: landscapeDir/components/virtual-garden/garden-config"))
+			Expect(string(content)).To(ContainSubstring(`path: "landscapeDir/components/virtual-garden/garden-config"`))
 
 			content, err = fs.ReadFile("/repo/landscapeDir/components/virtual-garden/garden-config/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
-			Expect(string(content)).To(ContainSubstring("- ../../../../baseDir/components/virtual-garden/garden-config"))
+			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/virtual-garden/garden-config"`))
 		})
 	})
 })
