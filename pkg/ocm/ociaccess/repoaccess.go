@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 
@@ -29,6 +28,7 @@ import (
 	ocmruntime "ocm.software/open-component-model/bindings/go/runtime"
 )
 
+// TODO(LucaBernstein): Remove the legacy credential env vars after three GLK minor versions (v0.13).
 const (
 	// OCIRegUsernameEnvKey is the environment variable for the OCI registry username.
 	OCIRegUsernameEnvKey = "GLK_OCI_REG_USERNAME"
@@ -58,6 +58,15 @@ type RepoAccess struct {
 // NewRepoAccess creates a new RepoAccess instance for accessing an OCI repository.
 // The repositoryURL must use the scheme oci://.
 func NewRepoAccess(repositoryURL string) (*RepoAccess, error) {
+	client, err := NewAuthClient(logr.FromSlogHandler(slog.Default().Handler()))
+	if err != nil {
+		return nil, err
+	}
+	return NewRepoAccessWithClient(repositoryURL, client)
+}
+
+// NewRepoAccessWithClient creates repository access using a shared authentication client.
+func NewRepoAccessWithClient(repositoryURL string, client *auth.Client) (*RepoAccess, error) {
 	parts := strings.SplitN(repositoryURL, "://", 2)
 	if len(parts) != 2 || parts[0] != "oci" {
 		return nil, fmt.Errorf("invalid repository URL %q, expected format oci://<repository>", repositoryURL)
@@ -67,9 +76,7 @@ func NewRepoAccess(repositoryURL string) (*RepoAccess, error) {
 		return nil, fmt.Errorf("failed to create URL resolver: %w", err)
 	}
 
-	user := os.Getenv(OCIRegUsernameEnvKey)
-	password := os.Getenv(OCIRegPasswordEnvKey)
-	resolver.SetClient(CreateAuthClient(repositoryURL, user, password))
+	resolver.SetClient(client)
 
 	logOutput := &bytes.Buffer{}
 	logger := slog.New(slog.NewTextHandler(logOutput, &slog.HandlerOptions{Level: slog.LevelInfo}))

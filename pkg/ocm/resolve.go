@@ -41,12 +41,7 @@ type ocmComponentsResolver struct {
 // and writes component descriptors and image vectors to the specified output directory.
 func ResolveOCMComponents(log logr.Logger, cfg *configv1alpha1.LandscapeKitConfiguration, landscapeDir, outputDir string,
 	workers int, debug bool) error {
-	// TODO (MartinWeindel): This is a temporary workaround to inform users about potential authentication issues.
-	if os.Getenv(ociaccess.OCIRegUsernameEnvKey) == "" || os.Getenv(ociaccess.OCIRegPasswordEnvKey) == "" {
-		log.Info("Warning: Environment variables " + ociaccess.OCIRegUsernameEnvKey + " and/or " + ociaccess.OCIRegPasswordEnvKey + " are not set. Accessing private OCI repositories may fail.")
-	}
-
-	repos, err := createRepoAccesses(cfg.OCM)
+	repos, err := createRepoAccesses(log, cfg.OCM)
 	if err != nil {
 		return err
 	}
@@ -275,11 +270,15 @@ func writeObject(outputDir string, cref components.ComponentReference, obj any) 
 	return os.WriteFile(outputFile, output, 0600)
 }
 
-func createRepoAccesses(cfg *configv1alpha1.OCMConfig) ([]*ociaccess.RepoAccess, error) {
+func createRepoAccesses(log logr.Logger, cfg *configv1alpha1.OCMConfig) ([]*ociaccess.RepoAccess, error) {
+	client, err := ociaccess.NewAuthClient(log)
+	if err != nil {
+		return nil, err
+	}
 	var repos []*ociaccess.RepoAccess
 
 	for _, url := range cfg.Repositories {
-		repo, err := ociaccess.NewRepoAccess(url)
+		repo, err := ociaccess.NewRepoAccessWithClient(url, client)
 		if err != nil {
 			return nil, fmt.Errorf("failed to create RepoAccess for %s repository: %w", url, err)
 		}
