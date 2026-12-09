@@ -85,6 +85,11 @@ The following dependencies have been updated:\n\
       pinDigests: true,
     },
     {
+      matchManagers: ['docker-compose'],
+      matchFileNames: ['dev-setup/**/docker-compose.yaml'],
+      pinDigests: true,
+    },
+    {
       groupName: 'gardener/gardener',
       matchPackageNames: ['/^(github\\.com\\/)?gardener\\/gardener(\\/.*)?$/'],
       separateMultipleMinor: true,
