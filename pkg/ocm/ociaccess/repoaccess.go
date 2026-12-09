@@ -17,6 +17,9 @@ import (
 	"strings"
 
 	"github.com/go-logr/logr"
+	"github.com/oras-project/oras-go/v3/registry/remote/auth"
+	"github.com/oras-project/oras-go/v3/registry/remote/credentials"
+	"github.com/oras-project/oras-go/v3/registry/remote/retry"
 	"k8s.io/component-base/version"
 	descriptorruntime "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	descriptorv2 "ocm.software/open-component-model/bindings/go/descriptor/v2"
@@ -24,8 +27,6 @@ import (
 	urlresolver "ocm.software/open-component-model/bindings/go/oci/resolver/url"
 	ocmoci "ocm.software/open-component-model/bindings/go/oci/spec/access"
 	ocmruntime "ocm.software/open-component-model/bindings/go/runtime"
-	"oras.land/oras-go/v2/registry/remote/auth"
-	"oras.land/oras-go/v2/registry/remote/retry"
 )
 
 const (
@@ -234,7 +235,8 @@ func CreateAuthClient(address, username, password string) *auth.Client {
 		Header: http.Header{
 			"User-Agent": []string{userAgentPrefix + version.Get().GitVersion},
 		},
-		Credential: auth.StaticCredential(url.Host, auth.Credential{
+		Cache: auth.NewCache(),
+		CredentialFunc: credentials.StaticCredentialFunc(url.Host, credentials.Credential{
 			Username: username,
 			Password: password,
 		}),
