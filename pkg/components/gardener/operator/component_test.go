@@ -7,12 +7,14 @@ package operator_test
 import (
 	"os"
 
+	gardenerimagevector "github.com/gardener/gardener/imagevector"
 	"github.com/gardener/gardener/pkg/utils/imagevector"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/onsi/gomega/format"
 	"github.com/spf13/afero"
+	"sigs.k8s.io/yaml"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd"
@@ -89,6 +91,24 @@ var _ = Describe("Component Generation", func() {
 	})
 
 	Describe("#GenerateLandscape", func() {
+		generateImageVectorOverwrite := func(cfgFn ...func(*v1alpha1.LandscapeKitConfiguration)) imagevector.ImageVector {
+			_, err := test.KustomizeComponent(fs, component, "components/gardener/operator", cfgFn...)
+			Expect(err).NotTo(HaveOccurred())
+			content, err := fs.ReadFile("/repo/landscapeDir/components/gardener/operator/helm-release.yaml")
+			Expect(err).NotTo(HaveOccurred())
+			var release struct {
+				Spec struct {
+					Values struct {
+						ImageVectorOverwrite string `json:"imageVectorOverwrite"`
+					} `json:"values"`
+				} `json:"spec"`
+			}
+			Expect(yaml.Unmarshal(content, &release)).To(Succeed())
+			vector, _, err := imagevector.Read([]byte(release.Spec.Values.ImageVectorOverwrite))
+			Expect(err).NotTo(HaveOccurred())
+			return vector
+		}
+
 		BeforeEach(func() {
 			generateOpts.TargetDirPath = "/repo"
 			generateOpts.Config = &v1alpha1.LandscapeKitConfiguration{
@@ -119,6 +139,44 @@ var _ = Describe("Component Generation", func() {
 			content, err = fs.ReadFile("/repo/landscapeDir/components/gardener/operator/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener/operator"`))
+		})
+
+		// TODO(LucaBernstein): Remove this test together with the Istio repository overrides in componentvector/components.yaml once the supported Gardener versions use Docker Hub by default.
+		It("should use Docker Hub for Istio while retaining Gardener's image tags", func() {
+			vector := generateImageVectorOverwrite()
+			Expect(vector).To(HaveLen(2))
+			merged := imagevector.MergeImageVectors(gardenerimagevector.Containers(), vector)
+			for name, repository := range map[string]string{
+				"istio-istiod": "docker.io/istio/pilot",
+				"istio-proxy":  "docker.io/istio/proxyv2",
+			} {
+				original, err := gardenerimagevector.Containers().FindImage(name)
+				Expect(err).NotTo(HaveOccurred())
+				image, err := merged.FindImage(name)
+				Expect(err).NotTo(HaveOccurred())
+				Expect(image.Repository).To(HaveValue(Equal(repository)))
+				Expect(image.Tag).To(Equal(original.Tag))
+			}
+		})
+
+		It("should preserve custom Istio image mappings", func() {
+			optsFn, err := test.CreateComponentsVectorFile(fs,
+				test.NewComponentVectorFactoryBuilder("github.com/gardener/gardener", "v1.2.3").
+					WithImageVectorOverwrite(componentvector.ImageVectorOverwrite{
+						Images: []imagevector.ImageSource{
+							{Name: "istio-istiod", Ref: new("private.registry/istio/pilot@sha256:abc")},
+							{Name: "istio-proxy", Repository: new("private.registry/istio/proxyv2"), Tag: new("custom")},
+						},
+					}).Build())
+			Expect(err).NotTo(HaveOccurred())
+			vector := generateImageVectorOverwrite(optsFn)
+			Expect(vector).To(HaveLen(2))
+			image, err := vector.FindImage("istio-istiod")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(image.String()).To(Equal("private.registry/istio/pilot@sha256:abc"))
+			image, err = vector.FindImage("istio-proxy")
+			Expect(err).NotTo(HaveOccurred())
+			Expect(image.String()).To(Equal("private.registry/istio/proxyv2:custom"))
 		})
 
 		DescribeTable("should generate correct kustomized build output",
