@@ -4,6 +4,19 @@
 make git-server-up
 ```
 
+## Runner job image
+
+Startup builds `runner-image/Dockerfile` and pushes it to the local registry. The image includes Node, Docker, Git, and digest-pinned yq. Docker commands use the separate TLS-protected DinD daemon.
+
+To use a published build instead, set `RUNNER_JOB_IMAGE_SOURCE` to a digest-pinned reference before startup:
+
+```bash
+export RUNNER_JOB_IMAGE_SOURCE="europe-docker.pkg.dev/gardener-project/snapshots/gardener/gardener-landscape-kit/forgejo-runner-job:ubuntu-latest@sha256:<digest>"
+make git-server-up
+```
+
+`.github/workflows/build-runner-image.yaml` publishes amd64 and arm64 images on main and supports manual builds. After the first publication, its digest can be set as the default in `dev-setup/env.sh`; Renovate tracks that reference.
+
 ## Access Web UI
 
 http://git.local.gardener.cloud:6080/gitops

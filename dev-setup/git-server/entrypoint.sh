@@ -56,6 +56,7 @@ generate_runner_token() {
 
   sed -i "s|<TOKEN>|$TOKEN|g" /runner/config.yaml.tmp
   sed -i "s|<UUID>|$UUID|g" /runner/config.yaml.tmp
+  sed -i "s|<RUNNER_JOB_IMAGE>|$RUNNER_JOB_IMAGE_LOCAL|g" /runner/config.yaml.tmp
   mv /runner/config.yaml.tmp /runner/config.yaml
 }
 

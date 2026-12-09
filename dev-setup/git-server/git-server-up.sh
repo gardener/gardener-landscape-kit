@@ -74,6 +74,21 @@ create_repo() {
 check_local_dns_records
 
 cd "$SCRIPT_DIR"
+
+if [ -n "$RUNNER_JOB_IMAGE_SOURCE" ]; then
+  if [[ ! "$RUNNER_JOB_IMAGE_SOURCE" =~ @sha256:[a-f0-9]{64}$ ]]; then
+    echo "RUNNER_JOB_IMAGE_SOURCE must be pinned by digest" >&2
+    exit 1
+  fi
+  echo "📦 Mirroring runner job image to local registry"
+  docker pull "$RUNNER_JOB_IMAGE_SOURCE"
+  docker tag "$RUNNER_JOB_IMAGE_SOURCE" "$RUNNER_JOB_IMAGE_LOCAL"
+else
+  echo "📦 Building runner job image"
+  docker build --pull --tag "$RUNNER_JOB_IMAGE_LOCAL" "$SCRIPT_DIR/runner-image"
+fi
+docker push "$RUNNER_JOB_IMAGE_LOCAL"
+
 docker compose up -d --build
 
 for i in {1..150}; do
@@ -87,11 +102,6 @@ for i in {1..150}; do
 done
 
 echo "🚀 git-server is up and running at $GIT_SERVER_URL"
-
-echo "📦 Mirroring runner job container image to local registry"
-docker pull "$RUNNER_JOB_IMAGE_SOURCE"
-docker tag "$RUNNER_JOB_IMAGE_SOURCE" "$RUNNER_JOB_IMAGE_LOCAL"
-docker push "$RUNNER_JOB_IMAGE_LOCAL"
 
 for repo_name in $GLK_BASE_REPO_NAME $GLK_LANDSCAPE_REPO_NAME; do
   create_repo $repo_name
