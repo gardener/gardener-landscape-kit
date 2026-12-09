@@ -30,6 +30,17 @@ type MetadataInterface interface {
 	GetComponentMetadata() *Metadata
 }
 
+// MigrationEntry describes a single migration registered for a component.
+type MigrationEntry struct {
+	// MinVersion is the minimum component version (inclusive) for which the migration should run.
+	MinVersion string `json:"minVersion"`
+	// MaxVersion is the maximum component version (inclusive) for which the migration should run.
+	MaxVersion string `json:"maxVersion"`
+	// Package is the fully-qualified Go package path of the migration implementation.
+	// It doubles as the unique migration ID.
+	Package string `json:"package"`
+}
+
 // Metadata contains metadata information for a component.
 type Metadata struct {
 	// Name is the component name.
@@ -38,6 +49,8 @@ type Metadata struct {
 	Directory string `json:"directory"`
 	// ComponentRef is the component reference to a component in the component vector.
 	ComponentRef *string `json:"componentRef,omitempty"`
+	// Migrations lists the one-time migrations registered for this component.
+	Migrations []MigrationEntry `json:"migrations,omitempty"`
 }
 
 // GetComponentMetadata returns the component metadata.

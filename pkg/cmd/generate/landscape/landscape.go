@@ -107,7 +107,10 @@ func run(_ context.Context, opts *options.Options) error {
 		return err
 	}
 
-	reg := registry.New(currentComponentVector, componentsVector)
+	reg, err := registry.New(currentComponentVector, componentsVector, registry.MigrationRegistrations)
+	if err != nil {
+		return fmt.Errorf("failed to initialise migration runner: %w", err)
+	}
 	if err := registry.RegisterAllComponents(opts.Log, reg, opts.Config); err != nil {
 		return fmt.Errorf("failed to register components: %w", err)
 	}
