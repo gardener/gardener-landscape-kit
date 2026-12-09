@@ -71,12 +71,13 @@ sync-glk-version:
 
 .PHONY: generate
 generate: sync-glk-version tools-for-generate $(GOIMPORTS) $(FLUX_CLI) $(YQ)
-	@GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) hack/skaffold-deps.sh update
 	@REPO_ROOT=$(REPO_ROOT) GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) bash $(GARDENER_HACK_DIR)/generate-sequential.sh ./componentvector/... ./pkg/...
 	@REPO_ROOT=$(REPO_ROOT) GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) $(HACK_DIR)/update-codegen.sh
 	@GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) $(HACK_DIR)/update-github-templates.sh
 	@ARRAY_KEY=matchPackageNames NEEDLE='// GENERATOR-PIN' GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) RENOVATE_CONFIG=$(REPO_ROOT)/.github/renovate.json5 bash $(GARDENER_HACK_DIR)/generate-renovate-ignore-deps.sh
 	@go run $(HACK_DIR)/tools/example-components-generator -file $(REPO_ROOT)/example/20-componentconfig-glk.yaml
+	@go run $(HACK_DIR)/tools/register-migrations $(REPO_ROOT)
+	@GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) hack/skaffold-deps.sh update
 	$(MAKE) format
 
 .PHONY: prepare-release
