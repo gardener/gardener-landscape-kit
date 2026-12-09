@@ -20,16 +20,6 @@ The following dependencies have been updated:\n\
   customManagers: [
     {
       customType: 'regex',
-      managerFilePatterns: [
-        '/.github/actions/glk/action.yaml',
-        '/.github/workflows/flux-distroless-rebuild.yaml',
-      ],
-      matchStrings: ['YQ_VERSION="(?<currentValue>v[^"]+)"'],
-      depNameTemplate: 'mikefarah/yq',
-      datasourceTemplate: 'github-releases',
-    },
-    {
-      customType: 'regex',
       managerFilePatterns: ['/^dev-setup\\/env\\.sh$/'],
       matchStrings: [
         'RUNNER_JOB_IMAGE_SOURCE="(?<depName>europe-docker\\.pkg\\.dev/gardener-project/snapshots/gardener/gardener-landscape-kit/forgejo-runner-job):(?<currentValue>[^@"]+)@(?<currentDigest>sha256:[a-f0-9]+)"',
