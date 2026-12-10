@@ -8,8 +8,6 @@ jobs:
     uses: ./.github/workflows/glk.yaml
     with:
       runs-on: docker
-      set-commit-status: false
-      status-runs-on: host
       glk-commands: |
         glk generate <COMMAND> -c $GITHUB_WORKSPACE/<BASE-PATH>landscapekitconfiguration.yaml $GITHUB_WORKSPACE
       components-file: '<BASE-PATH>components.yaml'
@@ -18,5 +16,4 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-      statuses: write
       id-token: write
