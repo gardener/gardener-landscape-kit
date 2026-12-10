@@ -86,15 +86,18 @@ func (c *component) getTemplateValues(opts components.Options) (map[string]any, 
 		return nil, err
 	}
 	cv := componentsVector.FindComponentVector(componentvector.NameGardenerGardener)
-	if cv == nil || len(cv.Resources) == 0 {
-		gardenerVersion, exists := componentsVector.FindComponentVersion(componentvector.NameGardenerGardener)
-		if !exists {
-			opts.GetLogger().Info("Component version not found in component vector, falling back to empty version", "component", componentvector.NameGardenerGardener)
-		}
-		return map[string]any{
-			"repository": "europe-docker.pkg.dev/gardener-project/releases/charts/gardener/operator",
-			"ref":        versionRefTemplateValue(gardenerVersion),
-		}, nil
+	if cv == nil {
+		opts.GetLogger().Info("Component version not found in component vector, falling back to empty version", "component", componentvector.NameGardenerGardener)
+		cv = &utilscomponentvector.ComponentVector{}
+	}
+	values, err := cv.TemplateValues()
+	if err != nil {
+		return nil, fmt.Errorf("failed to get template values from component vector: %w", err)
+	}
+	if len(cv.Resources) == 0 {
+		values["repository"] = "europe-docker.pkg.dev/gardener-project/releases/charts/gardener/operator"
+		values["ref"] = versionRefTemplateValue(cv.Version)
+		return values, nil
 	}
 
 	repository, version, err := getHelmChartRepoTagFromComponentVector("operator", cv)
@@ -102,10 +105,6 @@ func (c *component) getTemplateValues(opts components.Options) (map[string]any, 
 		return nil, fmt.Errorf("failed to get operator Helm chart repository/tag from component vector: %w", err)
 	}
 
-	values, err := cv.TemplateValues()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get template values from component vector: %w", err)
-	}
 	values["repository"] = repository
 	values["ref"] = versionRefTemplateValue(version)
 	return values, nil
