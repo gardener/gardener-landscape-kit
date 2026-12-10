@@ -6,7 +6,7 @@ components:
     images:
     - name: flux-cli
       repository: ghcr.io/fluxcd/flux-cli
-      tag: v2.10.1
+      tag: v2.10.2
     - name: helm-controller
       repository: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/helm-controller
       tag: v1.7.2-glk.2c42ea5@sha256:ecc67592fc5bdd928530d6ad6b2f2415a24a3fa39c1ab7f5e5b60ca73c825df3
