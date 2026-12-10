@@ -7,17 +7,7 @@ on:
     paths:
       - .github/workflows/build-runner-image.yaml
       - dev-setup/git-server/runner-image/Dockerfile
-  pull_request:
-    branches:
-      - main
-    paths:
-      - .github/workflows/build-runner-image.yaml
-      - dev-setup/git-server/runner-image/Dockerfile
   workflow_dispatch:
-
-concurrency:
-  group: build-runner-image-${{ github.ref }}
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -39,4 +29,4 @@ jobs:
       build-directory: dev-setup/git-server/runner-image
       commit-objects-artefact: ''
       omit-ocm-fragment: true
-      push: ${{ github.event_name == 'pull_request' && 'never' || 'always' }}
+      push: always

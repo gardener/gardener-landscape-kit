@@ -16,6 +16,7 @@ clamp_mss_to_pmtu
 glk_ensure_local_gardener_cloud_hosts
 
 # test setup
+glk_configure_runner_job_image
 make kind-up
 
 glk_ensure_registry_ca_trusted

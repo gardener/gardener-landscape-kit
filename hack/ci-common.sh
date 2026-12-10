@@ -8,6 +8,18 @@ set -o nounset
 set -o pipefail
 set -o errexit
 
+glk_configure_runner_job_image() {
+  if [ -n "${PULL_BASE_SHA:-}" ]; then
+    local changed_files
+    # Prow checks out the base commit with the PR(s) merged into HEAD. Inspect the entire Docker build context.
+    changed_files=$(git diff --name-only --no-renames "$PULL_BASE_SHA" HEAD -- dev-setup/git-server/runner-image)
+    if [ -n "$changed_files" ]; then
+      echo "> Runner image build context changed; building the runner job image locally..."
+      export RUNNER_JOB_IMAGE_SOURCE=""
+    fi
+  fi
+}
+
 glk_ensure_local_gardener_cloud_hosts() {
   if [ -n "${CI:-}" -a -n "${ARTIFACTS:-}" ]; then
     echo "> Adding registry entries to /etc/hosts..."

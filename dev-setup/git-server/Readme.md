@@ -17,6 +17,8 @@ make git-server-up
 
 `.github/workflows/build-runner-image.yaml` publishes amd64 and arm64 images on main and supports manual builds. After the first publication, its digest can be set as the default in `dev-setup/env.sh`; Renovate tracks that reference.
 
+Set `RUNNER_JOB_IMAGE_SOURCE=""` to force a local build even when a default image is configured. Prow e2e tests do this automatically when the PR changes the runner image build context.
+
 ## Access Web UI
 
 http://git.local.gardener.cloud:6080/gitops
