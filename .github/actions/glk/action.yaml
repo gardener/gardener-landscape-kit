@@ -25,18 +25,6 @@ inputs:
 runs:
   using: composite
   steps:
-  - name: Install yq
-    shell: bash
-    run: |
-      YQ_VERSION="v4.45.4"
-      OS=$(uname -s | tr '[:upper:]' '[:lower:]')
-      ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-      OUTPUT_PATH="$HOME/.local/bin"
-      mkdir -p "$OUTPUT_PATH"
-      wget -qO $OUTPUT_PATH/yq "https://github.com/mikefarah/yq/releases/download/${YQ_VERSION}/yq_${OS}_${ARCH}"
-      chmod +x $OUTPUT_PATH/yq
-      echo "$OUTPUT_PATH" >> "$GITHUB_PATH"
-
   - name: Resolve GLK version
     id: glk-version
     shell: bash

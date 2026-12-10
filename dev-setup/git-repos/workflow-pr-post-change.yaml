@@ -7,7 +7,7 @@ jobs:
   glk-generate:
     uses: ./.github/workflows/glk.yaml
     with:
-      runs-on: docker
+      runs-on: ubuntu-latest
       glk-commands: |
         glk generate <COMMAND> -c $GITHUB_WORKSPACE/<BASE-PATH>landscapekitconfiguration.yaml $GITHUB_WORKSPACE
       components-file: '<BASE-PATH>components.yaml'

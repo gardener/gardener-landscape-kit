@@ -170,6 +170,8 @@ jobs:
 
 This composite action runs GLK commands using the container image version specified in `components.yaml`. Use it directly from a step.
 
+The runner needs Bash and Docker, plus Mike Farah's yq v4 when resolving the version from `components.yaml`. GitHub-hosted Ubuntu runners and the GLK Forgejo job image include yq.
+
 **Example: referencing the published action on github.com**:
 
 ```yaml

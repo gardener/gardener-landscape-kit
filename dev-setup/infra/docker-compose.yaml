@@ -1,7 +1,7 @@
 services:
   glk-bind9:
     container_name: glk-bind9
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/ubuntu/bind9:9.18-24.04_beta
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/ubuntu/bind9:9.18-24.04_beta@sha256:61b68ccc970526a82e827718c6961832c585ab5f00b56eea05a4829a5b238bf0
     restart: unless-stopped
     ports:
       - "172.18.255.54:53:53/tcp"
@@ -24,7 +24,7 @@ services:
       kind:
   glk-registry:
     container_name: glk-registry
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4@sha256:638d463b27fba27db23aede408d3460dbf887a5062d5035d05cfeea5505df1e7
     restart: unless-stopped
     ports:
       - "6001:6001"
@@ -41,7 +41,7 @@ services:
           - glk-registry.local.gardener.cloud
   glk-registry-cache-gcr:
     container_name: glk-registry-cache-gcr
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4@sha256:638d463b27fba27db23aede408d3460dbf887a5062d5035d05cfeea5505df1e7
     restart: unless-stopped
     environment:
       REGISTRY_PROXY_REMOTEURL: https://gcr.io
@@ -54,7 +54,7 @@ services:
           - gcr.registry-cache.local.gardener.cloud
   glk-registry-cache-k8s:
     container_name: glk-registry-cache-k8s
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4@sha256:638d463b27fba27db23aede408d3460dbf887a5062d5035d05cfeea5505df1e7
     restart: unless-stopped
     environment:
       REGISTRY_PROXY_REMOTEURL: https://registry.k8s.io
@@ -67,7 +67,7 @@ services:
           - k8s.registry-cache.local.gardener.cloud
   glk-registry-cache-quay:
     container_name: glk-registry-cache-quay
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4@sha256:638d463b27fba27db23aede408d3460dbf887a5062d5035d05cfeea5505df1e7
     restart: unless-stopped
     environment:
       REGISTRY_PROXY_REMOTEURL: https://quay.io
@@ -80,7 +80,7 @@ services:
           - quay.registry-cache.local.gardener.cloud
   glk-registry-cache-europe-docker-pkg-dev:
     container_name: glk-registry-cache-europe-docker-pkg-dev
-    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4
+    image: europe-docker.pkg.dev/gardener-project/releases/3rd/registry:3.1.4@sha256:638d463b27fba27db23aede408d3460dbf887a5062d5035d05cfeea5505df1e7
     restart: unless-stopped
     environment:
       REGISTRY_PROXY_REMOTEURL: https://europe-docker.pkg.dev

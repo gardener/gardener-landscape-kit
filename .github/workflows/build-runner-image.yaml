@@ -1,0 +1,32 @@
+name: Build Runner Image
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/build-runner-image.yaml
+      - dev-setup/git-server/runner-image/Dockerfile
+  workflow_dispatch:
+
+jobs:
+  build:
+    if: ${{ github.repository == 'gardener/gardener-landscape-kit' }}
+    uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
+    secrets: inherit
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    with:
+      name: forgejo-runner-job
+      version: 0.0.0-${{ github.sha }}
+      oci-registry: europe-docker.pkg.dev/gardener-project/snapshots
+      oci-repository: gardener/gardener-landscape-kit/forgejo-runner-job
+      oci-platforms: linux/arm64,linux/amd64
+      extra-tags: ubuntu-latest
+      dockerfile: dev-setup/git-server/runner-image/Dockerfile
+      build-directory: dev-setup/git-server/runner-image
+      commit-objects-artefact: ''
+      omit-ocm-fragment: true
+      push: always
