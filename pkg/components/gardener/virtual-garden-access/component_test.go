@@ -58,6 +58,8 @@ var _ = Describe("Component Generation", func() {
 				Expect(string(content)).To(And(
 					ContainSubstring("Secret"),
 					ContainSubstring("ManagedResource"),
+					ContainSubstring("resources.gardener.cloud/class: garden"),
+					ContainSubstring("serviceaccount.resources.gardener.cloud/namespace: kube-system"),
 				))
 			}
 
