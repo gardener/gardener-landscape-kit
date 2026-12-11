@@ -14,24 +14,37 @@ DIR_REGISTRY_TLS="$(dirname "$0")/infra/registry/tls"
 REGISTRY_HOST="glk-registry.local.gardener.cloud"
 REGISTRY_CA_CN="GLK Local Registry CA"
 REGISTRY_CA_FILE_BASE="glk-local-registry-ca"
+CA_TRUST_ANCHOR_DIRS=("/etc/pki/ca-trust/source/anchors" "/etc/ca-certificates/trust-source/anchors")
 
 SUDO=""
 if [[ "$(id -u)" != "0" ]]; then
   SUDO="sudo "
 fi
 
+ca_trust_anchor_dir() {
+  local dir
+  for dir in "${CA_TRUST_ANCHOR_DIRS[@]}"; do
+    if [[ -d "$dir" ]]; then
+      echo "$dir"
+      return 0
+    fi
+  done
+  return 1
+}
+
 cleanup_registry_ca() {
   if [[ "$(uname -s)" == "Darwin" ]]; then
     echo "> Removing registry CA from macOS login keychain..."
     security delete-certificate -c "$REGISTRY_CA_CN" ~/Library/Keychains/login.keychain-db 2>/dev/null || true
   elif [[ "$(uname -s)" == "Linux" ]]; then
+    local anchor_dir
     if command -v update-ca-certificates >/dev/null 2>&1; then
       echo "> Removing registry CA from /usr/local/share/ca-certificates/..."
       ${SUDO}rm -f /usr/local/share/ca-certificates/${REGISTRY_CA_FILE_BASE}.crt
       ${SUDO}update-ca-certificates --fresh >/dev/null 2>&1 || true
-    elif command -v update-ca-trust >/dev/null 2>&1; then
-      echo "> Removing registry CA from /etc/pki/ca-trust/source/anchors/..."
-      ${SUDO}rm -f /etc/pki/ca-trust/source/anchors/${REGISTRY_CA_FILE_BASE}.pem
+    elif command -v update-ca-trust >/dev/null 2>&1 && anchor_dir="$(ca_trust_anchor_dir)"; then
+      echo "> Removing registry CA from ${anchor_dir}/..."
+      ${SUDO}rm -f "${anchor_dir}/${REGISTRY_CA_FILE_BASE}.pem"
       ${SUDO}update-ca-trust extract >/dev/null 2>&1 || true
     fi
   fi
@@ -120,6 +133,7 @@ EOF
     if [[ -n "$SUDO" ]]; then
       echo "> Installing the registry CA into the system trust store may prompt for your sudo password... (run 'make cleanup-local-registry-ca' to undo)"
     fi
+    local anchor_dir
     if command -v update-ca-certificates >/dev/null 2>&1; then
       local trust_anchor="/usr/local/share/ca-certificates/${REGISTRY_CA_FILE_BASE}.crt"
       if ! cmp -s "$ca_crt" "$trust_anchor" 2>/dev/null; then
@@ -127,15 +141,18 @@ EOF
         ${SUDO}cp "$ca_crt" "$trust_anchor"
         ${SUDO}update-ca-certificates >/dev/null
       fi
-    elif command -v update-ca-trust >/dev/null 2>&1; then
-      local trust_anchor="/etc/pki/ca-trust/source/anchors/${REGISTRY_CA_FILE_BASE}.pem"
+    elif command -v update-ca-trust >/dev/null 2>&1 && anchor_dir="$(ca_trust_anchor_dir)"; then
+      # RHEL/Fedora, Arch Linux
+      local trust_anchor="${anchor_dir}/${REGISTRY_CA_FILE_BASE}.pem"
       if ! cmp -s "$ca_crt" "$trust_anchor" 2>/dev/null; then
         echo "> Installing registry CA into $trust_anchor..."
         ${SUDO}cp "$ca_crt" "$trust_anchor"
         ${SUDO}update-ca-trust extract >/dev/null
       fi
+    elif command -v update-ca-trust >/dev/null 2>&1; then
+      echo "> WARNING: update-ca-trust found, but none of its trust anchor directories exist (${CA_TRUST_ANCHOR_DIRS[*]}); skaffold/helm may not trust the registry. Copy $ca_crt into your distribution's trust anchor directory and run 'update-ca-trust extract'." >&2
     else
-      echo "> WARNING: no supported CA trust tool found; skaffold/helm may not trust the registry."
+      echo "> WARNING: no supported CA trust tool found; skaffold/helm may not trust the registry. Install the 'ca-certificates' package and run 'make kind-up' again, or add $ca_crt to your system trust store manually." >&2
     fi
   fi
   # Install the CA into any running kind nodes so containerd can pull from the HTTPS registry.
@@ -182,13 +199,27 @@ EOF
   done
 }
 
+# Docker Desktop may not install vmnetd by default, but BIND needs it to bind privileged ports on the host's loopback IP.
+check_docker_desktop_vmnetd() {
+  if [[ "$OSTYPE" != "darwin"* ]]; then
+    return
+  fi
+  if [[ "$(docker info --format '{{.OperatingSystem}}' 2>/dev/null)" != "Docker Desktop" ]]; then
+    return
+  fi
+  if [[ ! -S /var/run/com.docker.vmnetd.sock ]]; then
+    echo "> WARNING: Docker Desktop's privileged helper (vmnetd) is missing. Enable privileged port mapping in Docker Desktop settings before starting the local infrastructure." >&2
+  fi
+}
+
 case "$COMMAND" in
   up)
+    check_docker_desktop_vmnetd
     ensure_registry_tls
     docker compose -f "$INFRA_COMPOSE_FILE" up -d
     ;;
   down)
-    docker compose -f "$INFRA_COMPOSE_FILE" down
+    docker compose -f "$INFRA_COMPOSE_FILE" down --volumes
     ;;
   cleanup-registry-ca)
     cleanup_registry_ca

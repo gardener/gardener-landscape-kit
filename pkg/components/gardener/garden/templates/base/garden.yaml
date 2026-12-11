@@ -45,10 +45,6 @@ spec:
             apiVersions: [ "*" ]
             resources: [ "secretbindings","quotas" ]
             size: 100Ki
-          - apiGroups: [ "settings.gardener.cloud" ]
-            apiVersions: [ "*" ]
-            resources: [ "*" ]
-            size: 100Ki
           - apiGroups: [ "dashboard.gardener.cloud" ]
             apiVersions: [ "*" ]
             resources: [ "terminals" ]
