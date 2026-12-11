@@ -20,7 +20,6 @@ import (
 	operatorv1alpha1 "github.com/gardener/gardener/pkg/apis/operator/v1alpha1"
 	"github.com/gardener/gardener/pkg/client/kubernetes"
 	operatorclient "github.com/gardener/gardener/pkg/operator/client"
-	. "github.com/gardener/gardener/test/e2e/gardener"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
@@ -37,11 +36,7 @@ import (
 )
 
 var _ = Describe("Create Gardener Landscape", Label("Garden", "default"), Ordered, func() {
-	var (
-		runtimeClusterClient kubernetes.Interface
-
-		s *GardenContext
-	)
+	var runtimeClusterClient kubernetes.Interface
 
 	It("Should generate Gardener components", func(ctx SpecContext) {
 		git := newGitCommand(BasePath)
@@ -274,9 +269,6 @@ data: {}
 			kubernetes.WithDisabledCachedClient(),
 		)
 		Expect(err).ToNot(HaveOccurred())
-
-		s = &GardenContext{}
-		s.WithVirtualClusterClientSet(runtimeClusterClient)
 	})
 
 	It("Reconcile Source", func(ctx SpecContext) {
@@ -366,7 +358,7 @@ data: {}
 		}
 
 		Eventually(ctx, func(g Gomega) {
-			g.Eventually(s.VirtualClusterKomega.List(&extOps)).To(Succeed())
+			g.Expect(runtimeClusterClient.Client().List(ctx, &extOps)).To(Succeed())
 			g.Expect(extOps.Items).To(ConsistOf(expectedExtensions))
 		}).Should(Succeed())
 	})
