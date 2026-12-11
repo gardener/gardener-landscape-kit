@@ -21,6 +21,19 @@ type ReferenceDigests struct {
 	lock        sync.Mutex
 	descriptors map[ComponentReference]*descriptorruntime.Descriptor
 	expected    map[ComponentReference][]expectedDigest
+	statistics  DigestStatistics
+}
+
+// DigestStatistics summarises the digest coverage determined by the last Verify call.
+type DigestStatistics struct {
+	// Components is the number of resolved components, excluding the root.
+	Components int
+	// ComponentsWithoutDigest is the number of non-root components not referenced with a digest by any parent.
+	ComponentsWithoutDigest int
+	// References is the number of component references in all resolved descriptors.
+	References int
+	// ReferencesWithDigest is the number of component references carrying a digest.
+	ReferencesWithDigest int
 }
 
 type expectedDigest struct {
@@ -61,9 +74,21 @@ func (d *ReferenceDigests) Verify(root ComponentReference, require bool) error {
 	defer d.lock.Unlock()
 
 	var errs []error
-	if require {
-		for cref := range d.descriptors {
-			if cref != root && len(d.expected[cref]) == 0 {
+	d.statistics = DigestStatistics{}
+	for cref, descriptor := range d.descriptors {
+		for _, ref := range descriptor.Component.References {
+			d.statistics.References++
+			if hasDigest(ref.Digest) {
+				d.statistics.ReferencesWithDigest++
+			}
+		}
+		if cref == root {
+			continue
+		}
+		d.statistics.Components++
+		if len(d.expected[cref]) == 0 {
+			d.statistics.ComponentsWithoutDigest++
+			if require {
 				errs = append(errs, fmt.Errorf("component %s is not referenced with a digest by any parent", cref))
 			}
 		}
@@ -81,6 +106,14 @@ func (d *ReferenceDigests) Verify(root ComponentReference, require bool) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// Statistics returns the digest coverage determined by the last Verify call.
+func (d *ReferenceDigests) Statistics() DigestStatistics {
+	d.lock.Lock()
+	defer d.lock.Unlock()
+
+	return d.statistics
 }
 
 func hasDigest(digest descriptorruntime.Digest) bool {

@@ -153,7 +153,12 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 	if err := walker.Walk(rootComponentReference); err != nil {
 		return fmt.Errorf("failed to walk components: %w", err)
 	}
-	if err := r.digests.Verify(rootComponentReference, r.requireDigests); err != nil {
+	err := r.digests.Verify(rootComponentReference, r.requireDigests)
+	stats := r.digests.Statistics()
+	r.log.Info("Component reference digest statistics",
+		"components", stats.Components, "componentsWithoutDigest", stats.ComponentsWithoutDigest,
+		"references", stats.References, "referencesWithDigest", stats.ReferencesWithDigest)
+	if err != nil {
 		return fmt.Errorf("component reference digest verification failed: %w", err)
 	}
 	r.log.Info("Finished walking components successfully.", "count", r.components.ComponentsCount())
