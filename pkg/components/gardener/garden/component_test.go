@@ -52,6 +52,7 @@ var _ = Describe("Component Generation", func() {
 			content, err := fs.ReadFile("/repo/baseDir/components/gardener/garden/garden.yaml")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring("apiVersion: operator.gardener.cloud/v1alpha1"))
+			Expect(string(content)).NotTo(ContainSubstring("settings.gardener.cloud"))
 
 			content, err = fs.ReadFile("/repo/baseDir/components/gardener/garden/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
