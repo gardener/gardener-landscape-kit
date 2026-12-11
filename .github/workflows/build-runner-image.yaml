@@ -29,4 +29,5 @@ jobs:
       build-directory: dev-setup/git-server/runner-image
       commit-objects-artefact: ''
       omit-ocm-fragment: true
+      generate-sbom: false
       push: always
