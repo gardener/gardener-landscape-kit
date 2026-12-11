@@ -33,6 +33,11 @@ ensure_flux_deployment() {
   kubectl_glk_apply -f "${fluxSystemDir}/gotk-components.yaml"
   kubectl_glk_apply -f "${fluxSystemDir}/git-sync-secret.yaml"
   kubectl_glk_apply -k "${fluxSystemDir}"
+  if [ "${BUILD_FLUX_IMAGES_LOCAL:-false}" == "true" ]; then
+    kubectl_glk -n flux-system rollout status \
+      deployment/source-controller deployment/helm-controller \
+      deployment/kustomize-controller deployment/notification-controller --timeout=5m
+  fi
 }
 
 ensure_flux_secret

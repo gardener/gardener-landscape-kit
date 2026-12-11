@@ -65,6 +65,10 @@ generate_base() {
   cp "$SCRIPT_DIR/components.yaml" "${GLK_BASE_REPO_PATH}/components.yaml"
   sed -i "s|<DEV-VERSION>|$glk_dev_image_version|g" "${GLK_BASE_REPO_PATH}/components.yaml"
 
+  if [ "${BUILD_FLUX_IMAGES_LOCAL:-false}" == "true" ]; then
+    bash "$REPO_ROOT/dev-setup/kind/build-flux-images.sh"
+  fi
+
   glk generate base -c "${GLK_CONFIG_PATH}" "${GLK_BASE_REPO_PATH}"
 
   # Secrets configuration in the reusable workflow is not supported by Forgejo, see https://codeberg.org/forgejo/forgejo/issues/6069.
