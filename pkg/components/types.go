@@ -34,8 +34,10 @@ type MetadataInterface interface {
 type Metadata struct {
 	// Name is the component name.
 	Name string `json:"name"`
-	// Directory is the directory, where the components store their generated files. It is relative to the base or landscape target directory.
+	// Directory is the complete default output directory, relative to the repository target unless DirectoryAtRepositoryRoot is set.
 	Directory string `json:"directory"`
+	// DirectoryAtRepositoryRoot makes Directory relative to the repository root instead of the base or landscape target.
+	DirectoryAtRepositoryRoot bool `json:"directoryAtRepositoryRoot,omitempty"`
 	// ComponentRef is the component reference to a component in the component vector.
 	ComponentRef *string `json:"componentRef,omitempty"`
 }

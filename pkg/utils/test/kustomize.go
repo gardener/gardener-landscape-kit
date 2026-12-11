@@ -157,7 +157,12 @@ func KustomizeComponent(
 	if err != nil {
 		return nil, fmt.Errorf("failed to create base options: %w", err)
 	}
-	if err := component.GenerateBase(components.NewContext(), baseOpts); err != nil {
+	directory := components.ResolveComponentDirectory(component.GetComponentMetadata(), "")
+	basePaths, err := components.ResolveComponentPaths(baseOpts, directory)
+	if err != nil {
+		return nil, err
+	}
+	if err := component.GenerateBase(components.NewContext(), components.WithComponentOptions(baseOpts, basePaths)); err != nil {
 		return nil, fmt.Errorf("failed to generate component base: %w", err)
 	}
 
@@ -170,7 +175,11 @@ func KustomizeComponent(
 	if err != nil {
 		return nil, fmt.Errorf("failed to create landscape options: %w", err)
 	}
-	if err := component.GenerateLandscape(components.NewContext(), landscapeOpts); err != nil {
+	landscapePaths, err := components.ResolveComponentPaths(landscapeOpts, directory)
+	if err != nil {
+		return nil, err
+	}
+	if err := component.GenerateLandscape(components.NewContext(), components.WithComponentLandscapeOptions(landscapeOpts, landscapePaths)); err != nil {
 		return nil, fmt.Errorf("failed to generate component landscape: %w", err)
 	}
 

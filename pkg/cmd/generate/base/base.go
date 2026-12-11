@@ -82,11 +82,11 @@ func run(_ context.Context, opts *options.Options) error {
 
 	// Write version metadata after successful generation,
 	// alongside the generated base content (TargetDirPath joined with base.Target).
-	if err := version.WriteVersionMetadata(componentOpts.GetTargetPath(), fs); err != nil {
+	if err := version.WriteVersionMetadata(componentOpts.GetTargetPath(), componentOpts.GetFilesystem()); err != nil {
 		return fmt.Errorf("failed to write version metadata: %w", err)
 	}
 
-	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), fs); err != nil {
+	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), componentOpts.GetFilesystem()); err != nil {
 		return fmt.Errorf("failed to write component vector metadata: %w", err)
 	}
 

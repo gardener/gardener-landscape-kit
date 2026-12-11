@@ -55,6 +55,29 @@ var _ = Describe("Validation", func() {
 		})
 
 		Context("Repositories Configuration", func() {
+			DescribeTable("rejects unsafe repository paths", func(directory string) {
+				conf := &v1alpha1.LandscapeKitConfiguration{Repositories: &v1alpha1.RepositoriesConfig{
+					Base: &v1alpha1.BaseRepositoryConfig{Target: directory},
+					Landscape: &v1alpha1.LandscapeRepositoryConfig{
+						Kind: v1alpha1.KindGitRepository, URL: "https://example.org/repo",
+						Ref: v1alpha1.SourceRef{Branch: new("main")}, Target: directory, BaseLink: directory,
+					},
+				}}
+				errors := ValidateLandscapeKitConfiguration(conf)
+				Expect(errors).To(HaveLen(3))
+				for _, err := range errors {
+					Expect(err.Type).To(Equal(field.ErrorTypeInvalid))
+				}
+			},
+				Entry("absolute", "/outside"),
+				Entry("parent traversal", "../outside"),
+				Entry("normalized traversal", "content/../outside"),
+				Entry("backslash", `content\outside`),
+				Entry("control character", "content\x00outside"),
+				Entry("Git metadata", "content/.git"),
+				Entry("GLK metadata", ".glk/content"),
+			)
+
 			It("should pass with a valid configuration", func() {
 				conf := &v1alpha1.LandscapeKitConfiguration{
 					Repositories: &v1alpha1.RepositoriesConfig{
@@ -322,6 +345,71 @@ var _ = Describe("Validation", func() {
 		})
 
 		Context("Components Configuration", func() {
+			DescribeTable("target directories", func(directory string, valid bool) {
+				conf := &v1alpha1.LandscapeKitConfiguration{Components: []v1alpha1.ComponentConfiguration{{Name: "garden", TargetDirectory: directory}}}
+				errs := ValidateLandscapeKitConfiguration(conf)
+				if valid {
+					Expect(errs).To(BeEmpty())
+				} else {
+					Expect(errs).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type": Equal(field.ErrorTypeInvalid), "Field": Equal("components[0].targetDirectory"),
+					}))))
+				}
+			},
+				Entry("omitted", "", true),
+				Entry("nested", "gardener/garden-local", true),
+				Entry("relative to components", "custom/garden", true),
+				Entry("normalized", "./custom//garden/", true),
+				Entry("components root", ".", false),
+				Entry("normalized components root", "./", false),
+				Entry("multiple current-directory segments", ".//./", false),
+				Entry("embedded current directory", "custom/./garden", true),
+				Entry("dots within directory name", "custom/garden.local", true),
+				Entry("YAML comment marker", "custom/garden #blue", true),
+				Entry("YAML punctuation and quotes", `custom/operator: "blue"`, true),
+				Entry("absolute", "/garden", false),
+				Entry("escaping parent", "../garden", false),
+				Entry("embedded parent", "custom/../garden", false),
+				Entry("whitespace", "   ", false),
+				Entry("backslash", `custom\garden`, false),
+				Entry("NUL", "garden\x00", false),
+				Entry("newline", "custom/garden\nblue", false),
+				Entry("tab", "custom/garden\tblue", false),
+				Entry("DEL", "custom/garden\x7f", false),
+				Entry("Unicode control character", "custom/garden\u0085", false),
+				Entry("reserved directory", "./.glk/defaults", false),
+				Entry("Git directory", ".git", false),
+				Entry("Git hooks", ".git/hooks", false),
+				Entry("hidden directory", ".hidden/garden", false),
+				Entry("nested hidden directory", "custom/.hidden/garden", false),
+				Entry("nested reserved directory", "custom/.glk/defaults", false),
+				Entry("normalized hidden directory", "./custom//.hidden/./garden/", false),
+				Entry("multiple leading dots", "custom/.../garden", false),
+			)
+
+			DescribeTable("fixed component target directories", func(name, directory string, valid bool) {
+				errs := ValidateComponentsConfiguration([]v1alpha1.ComponentConfiguration{{Name: name, TargetDirectory: directory}}, field.NewPath("components"))
+				if valid {
+					Expect(errs).To(BeEmpty())
+				} else {
+					Expect(errs).To(ConsistOf(PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type": Equal(field.ErrorTypeForbidden), "Field": Equal("components[0].targetDirectory"),
+						"Detail": Equal("target directory overrides are not supported for component " + name),
+					}))))
+				}
+			},
+				Entry("default GitHub location", "github", "", true),
+				Entry("explicit GitHub default", "github", ".github", false),
+				Entry("relocated GitHub", "github", "custom/github", false),
+				Entry("GitHub at target root", "github", ".", false),
+				Entry("whitespace GitHub override", "github", "   ", false),
+				Entry("default Flux location", "flux", "", true),
+				Entry("explicit Flux default", "flux", "flux", false),
+				Entry("relocated Flux", "flux", "gitops/flux", false),
+				Entry("Flux at target root", "flux", ".", false),
+				Entry("whitespace Flux override", "flux", "   ", false),
+			)
+
 			It("should pass with no components configuration", func() {
 				conf := &v1alpha1.LandscapeKitConfiguration{}
 

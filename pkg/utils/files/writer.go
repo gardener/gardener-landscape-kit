@@ -50,6 +50,17 @@ func isSecret(contents []byte) bool {
 // Additionally, it maintains a default version of the manifest in a separate directory for future diff checks.
 func WriteObjectsToFilesystem(objects map[string][]byte, rootDir, relativeFilePath string, fs afero.Afero, mode configv1alpha1.MergeMode) error {
 	fileNames := slices.Sorted(maps.Keys(objects))
+	// Check the whole batch before reading or writing files, including default snapshots.
+	for _, fileName := range fileNames {
+		for _, filePath := range []string{
+			path.Join(rootDir, relativeFilePath, fileName),
+			path.Join(rootDir, GLKSystemDirName, DefaultDirName, relativeFilePath, fileName),
+		} {
+			if err := ValidateWritePath(fs, rootDir, filePath); err != nil {
+				return err
+			}
+		}
+	}
 	if err := fs.MkdirAll(path.Join(rootDir, relativeFilePath), 0700); err != nil {
 		return err
 	}

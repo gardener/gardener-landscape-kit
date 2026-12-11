@@ -75,7 +75,7 @@ var _ = Describe("Kustomization", func() {
 	Describe("#writeLandscapeComponentsKustomizations", func() {
 		var (
 			fs   afero.Afero
-			opts components.Options
+			opts components.RepositoryOptions
 		)
 
 		BeforeEach(func() {
@@ -98,7 +98,7 @@ var _ = Describe("Kustomization", func() {
 		It("should generate kustomization files within a component directory", func() {
 			generateExampleComponentsDirectory(fs, opts)
 
-			Expect(WriteLandscapeComponentsKustomizations(opts)).To(Succeed())
+			Expect(WriteLandscapeComponentsKustomizations(opts, false)).To(Succeed())
 
 			content, err := fs.ReadFile(opts.GetTargetPath() + "/components/kustomization.yaml")
 			Expect(err).NotTo(HaveOccurred())
@@ -119,7 +119,7 @@ var _ = Describe("Kustomization", func() {
 	})
 })
 
-func generateExampleComponentsDirectory(fs afero.Afero, opts components.Options) {
+func generateExampleComponentsDirectory(fs afero.Afero, opts components.RepositoryOptions) {
 	operatorDir := opts.GetTargetPath() + "/components/gardener/operator"
 	ExpectWithOffset(1, fs.MkdirAll(operatorDir, 0700)).To(Succeed())
 	ExpectWithOffset(1, fs.WriteFile(operatorDir+"/flux-kustomization.yaml", []byte(`apiVersion: kustomize.config.k8s.io/v1beta1`), 0600)).To(Succeed())

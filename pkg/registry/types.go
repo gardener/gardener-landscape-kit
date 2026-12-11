@@ -6,8 +6,11 @@ package registry
 
 import (
 	"fmt"
+	"maps"
 	"os"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/elliotchance/orderedmap/v3"
@@ -16,6 +19,7 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/kustomization"
 )
 
 const (
@@ -27,12 +31,12 @@ const (
 
 // Interface is the interface for a component registry.
 type Interface interface {
-	// RegisterComponent registers a component in the registry.
-	RegisterComponent(logr.Logger, components.Interface) error
-	// GenerateBase generates the base component.
-	GenerateBase(components.Options) error
-	// GenerateLandscape generates the landscape component.
-	GenerateLandscape(components.LandscapeOptions) error
+	// RegisterComponent registers a component with its resolved output directory.
+	RegisterComponent(logr.Logger, components.Interface, components.ComponentDirectory) error
+	// GenerateBase generates registered components in the base repository.
+	GenerateBase(components.RepositoryOptions) error
+	// GenerateLandscape generates registered components and their discovery manifests in the landscape repository.
+	GenerateLandscape(components.RepositoryLandscapeOptions) error
 }
 
 type registry struct {
@@ -40,37 +44,106 @@ type registry struct {
 	currentComponentVector componentvector.Interface
 	nextComponentVector    componentvector.Interface
 	components             *orderedmap.OrderedMap[string, components.Interface]
+	directories            map[string]components.ComponentDirectory
+	basePaths              map[string]components.ComponentPaths
+	landscapePaths         map[string]components.ComponentPaths
 }
 
-// RegisterComponent registers a component in the registry.
-func (r *registry) RegisterComponent(log logr.Logger, component components.Interface) error {
-	r.components.Set(component.GetComponentMetadata().Name, component)
-	return r.context.AddComponentContext(log, component.GetComponentMetadata(), r.currentComponentVector, r.nextComponentVector)
+// RegisterComponent registers a component with its resolved output directory.
+func (r *registry) RegisterComponent(log logr.Logger, component components.Interface, directory components.ComponentDirectory) error {
+	metadata := component.GetComponentMetadata()
+	if err := r.context.AddComponentContext(log, metadata, r.currentComponentVector, r.nextComponentVector); err != nil {
+		return err
+	}
+	r.components.Set(metadata.Name, component)
+	r.directories[metadata.Name] = directory
+	return nil
 }
 
-// GenerateBase generates the base component.
-func (r *registry) GenerateBase(opts components.Options) error {
+// GenerateBase generates registered components in the base repository.
+func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
+	var err error
+	r.basePaths, err = r.resolvePaths(opts)
+	if err != nil {
+		return err
+	}
 	for _, component := range r.components.AllFromFront() {
-		if err := component.GenerateBase(r.context, opts); err != nil {
-			return err
+		componentOpts := components.WithComponentOptions(opts, r.basePaths[component.GetComponentMetadata().Name])
+		if err := component.GenerateBase(r.context, componentOpts); err != nil {
+			return fmt.Errorf("generate base for component %q: %w", component.GetComponentMetadata().Name, err)
 		}
 	}
 
 	return r.findAndRenderCustomComponents(opts)
 }
 
-// GenerateLandscape generates the landscape component.
-func (r *registry) GenerateLandscape(opts components.LandscapeOptions) error {
+// GenerateLandscape generates registered components and their discovery manifests.
+func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions) error {
+	var err error
+	r.landscapePaths, err = r.resolvePaths(opts)
+	if err != nil {
+		return err
+	}
+	_, fluxEnabled := r.landscapePaths["flux"]
+	if err := kustomization.ValidateLandscapeDiscovery(opts, fluxEnabled); err != nil {
+		return err
+	}
 	for _, component := range r.components.AllFromFront() {
-		if err := component.GenerateLandscape(r.context, opts); err != nil {
-			return err
+		componentOpts := components.WithComponentLandscapeOptions(opts, r.landscapePaths[component.GetComponentMetadata().Name])
+		if err := component.GenerateLandscape(r.context, componentOpts); err != nil {
+			return fmt.Errorf("generate landscape for component %q: %w", component.GetComponentMetadata().Name, err)
 		}
 	}
 
-	return r.findAndRenderCustomComponents(opts)
+	if err := r.findAndRenderCustomComponents(opts); err != nil {
+		return err
+	}
+	return kustomization.WriteLandscapeComponentsKustomizations(opts, fluxEnabled)
 }
 
-func (r *registry) findAndRenderCustomComponents(opts components.Options) error {
+func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
+	for _, output := range []string{opts.GetTargetPath(), filepath.Join(opts.GetTargetPath(), files.GLKSystemDirName)} {
+		if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+			return nil, err
+		}
+	}
+	paths := make(map[string]components.ComponentPaths, len(r.directories))
+	outputPaths := make(map[string]string, len(r.directories))
+	for _, name := range slices.Sorted(maps.Keys(r.directories)) {
+		directory := r.directories[name]
+		resolved, err := components.ResolveComponentPaths(opts, directory)
+		if err != nil {
+			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
+		}
+		paths[name] = resolved
+		for _, output := range []string{
+			filepath.Join(resolved.OutputRoot, resolved.Directory),
+			filepath.Join(resolved.OutputRoot, files.GLKSystemDirName, files.DefaultDirName, resolved.Directory),
+		} {
+			if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+				return nil, fmt.Errorf("validate output for component %q: %w", name, err)
+			}
+		}
+		if directory.Path != "" {
+			outputPaths[name] = resolved.RepositoryPath
+		}
+	}
+	// Also validate the actual generation targets, including components registered directly.
+	var discoveryRoot string
+	if _, fluxEnabled := paths["flux"]; fluxEnabled {
+		target, err := filepath.Rel(opts.GetRepoRoot(), opts.GetTargetPath())
+		if err != nil {
+			return nil, err
+		}
+		discoveryRoot = path.Join(filepath.ToSlash(target), components.DirName)
+	}
+	if err := validateOutputPaths(outputPaths, discoveryRoot); err != nil {
+		return nil, err
+	}
+	return paths, nil
+}
+
+func (r *registry) findAndRenderCustomComponents(opts components.RepositoryOptions) error {
 	return opts.GetFilesystem().Walk(opts.GetTargetPath(), func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -90,12 +163,13 @@ func (r *registry) findAndRenderCustomComponents(opts components.Options) error 
 	})
 }
 
-func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.Options) error {
-	relativeComponentDir, err := filepath.Rel(opts.GetTargetPath(), componentDir)
+func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.RepositoryOptions) error {
+
+	relativeDirectory, err := filepath.Rel(opts.GetTargetPath(), componentDir)
 	if err != nil {
-		return fmt.Errorf("error resolving custom component directory: %w", err)
+		return fmt.Errorf("error resolving custom component directory %q: %w", componentDir, err)
 	}
-	componentVector, err := opts.GetComponentsVector(relativeComponentDir)
+	componentVector, err := opts.GetComponentsVector(relativeDirectory)
 	if err != nil {
 		return fmt.Errorf("error getting components vector: %w", err)
 	}
@@ -139,5 +213,6 @@ func New(current, next componentvector.Interface) Interface {
 		currentComponentVector: current,
 		nextComponentVector:    next,
 		components:             orderedmap.NewOrderedMap[string, components.Interface](),
+		directories:            make(map[string]components.ComponentDirectory),
 	}
 }

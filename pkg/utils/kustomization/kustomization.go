@@ -63,9 +63,31 @@ func WriteKustomizationComponent(objects map[string][]byte, baseDir, componentDi
 	return files.WriteObjectsToFilesystem(objects, baseDir, componentDir, fs, mode)
 }
 
+// ValidateLandscapeDiscovery checks the discovery root before generation writes any components.
+func ValidateLandscapeDiscovery(options components.RepositoryOptions, fluxEnabled bool) error {
+	if !fluxEnabled {
+		return nil
+	}
+	filename := filepath.Join(options.GetTargetPath(), components.DirName, FluxKustomizationFileName)
+	if err := files.ValidateWritePath(options.GetFilesystem(), options.GetRepoRoot(), filepath.Dir(filename)); err != nil {
+		return err
+	}
+	leaf, err := options.GetFilesystem().Exists(filename)
+	if err != nil {
+		return fmt.Errorf("check discovery root %q: %w", filename, err)
+	}
+	if leaf {
+		return fmt.Errorf("components/ is reserved for Flux discovery; move its existing workload manifests to a component directory")
+	}
+	return nil
+}
+
 // WriteLandscapeComponentsKustomizations discovers component Flux manifests from disk under components/.
 // Generated and manually placed components use the same discovery tree.
-func WriteLandscapeComponentsKustomizations(options components.Options) error {
+func WriteLandscapeComponentsKustomizations(options components.RepositoryOptions, fluxEnabled bool) error {
+	if err := ValidateLandscapeDiscovery(options, fluxEnabled); err != nil {
+		return err
+	}
 	fs := options.GetFilesystem()
 	targetDir := options.GetTargetPath()
 	componentsDir := filepath.Join(targetDir, components.DirName)
@@ -75,7 +97,13 @@ func WriteLandscapeComponentsKustomizations(options components.Options) error {
 		return fmt.Errorf("failed checking components dir: %w", err)
 	}
 	if !componentsExist {
-		return nil
+		if !fluxEnabled {
+			return nil
+		}
+		// Persist an empty discovery root when Flux is enabled but no component files exist.
+		if err := fs.MkdirAll(componentsDir, 0700); err != nil {
+			return err
+		}
 	}
 
 	return fs.Walk(componentsDir, writeKustomizationsToFileTree(fs, targetDir, options.GetMergeMode()))

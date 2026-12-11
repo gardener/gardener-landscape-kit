@@ -19,7 +19,6 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	"github.com/gardener/gardener-landscape-kit/pkg/registry"
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
-	"github.com/gardener/gardener-landscape-kit/pkg/utils/kustomization"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/version"
 )
 
@@ -121,9 +120,9 @@ func run(_ context.Context, opts *options.Options) error {
 		return fmt.Errorf("failed to generate landscape components: %w", err)
 	}
 
-	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), fs); err != nil {
+	if err := utilscomponentvector.WriteComponentVectorMetadata(componentsVector, componentOpts.GetTargetPath(), componentOpts.GetFilesystem()); err != nil {
 		return fmt.Errorf("failed to write component vector metadata: %w", err)
 	}
 
-	return kustomization.WriteLandscapeComponentsKustomizations(componentOpts)
+	return nil
 }
