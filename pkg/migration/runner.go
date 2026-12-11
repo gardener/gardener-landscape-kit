@@ -29,22 +29,22 @@ func NewRunner(registrations []Registration) (*Runner, error) {
 // PreparedRunner holds a loaded migration state and is ready to run per-component migrations.
 // Obtain one via Runner.PrepareBase or Runner.PrepareLandscape.
 type PreparedRunner struct {
-	runner    *Runner
-	repoRoot  string
-	fs        afero.Afero
-	state     *State
-	completed map[string]struct{}
+	runner     *Runner
+	targetPath string
+	fs         afero.Afero
+	state      *State
+	completed  map[string]struct{}
 }
 
 // Prepare loads the migration state, removes stale entries, and returns a PreparedRunner
 // for running base migrations per component. The state file is only written when stale entries
 // are removed.
 func (r *Runner) Prepare(opts components.Options) (*PreparedRunner, error) {
-	return r.prepareState(opts.GetRepoRoot(), opts.GetFilesystem())
+	return r.prepareState(opts.GetTargetPath(), opts.GetFilesystem())
 }
 
-func (r *Runner) prepareState(repoRoot string, fs afero.Afero) (*PreparedRunner, error) {
-	state, err := ReadState(repoRoot, fs)
+func (r *Runner) prepareState(targetPath string, fs afero.Afero) (*PreparedRunner, error) {
+	state, err := ReadState(targetPath, fs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to read migration state: %w", err)
 	}
@@ -54,17 +54,17 @@ func (r *Runner) prepareState(repoRoot string, fs afero.Afero) (*PreparedRunner,
 	RemoveStaleEntries(state, registered)
 
 	if len(state.CompletedMigrations) != before {
-		if err := WriteState(repoRoot, fs, state); err != nil {
+		if err := WriteState(targetPath, fs, state); err != nil {
 			return nil, fmt.Errorf("failed to write migration state after cleanup: %w", err)
 		}
 	}
 
 	return &PreparedRunner{
-		runner:    r,
-		repoRoot:  repoRoot,
-		fs:        fs,
-		state:     state,
-		completed: completedSet(state),
+		runner:     r,
+		targetPath: targetPath,
+		fs:         fs,
+		state:      state,
+		completed:  completedSet(state),
 	}, nil
 }
 
@@ -105,15 +105,11 @@ func (p *PreparedRunner) runOne(reg Registration, componentName string, ctx comp
 
 	componentCtx, found := ctx.FindComponentContext(componentName)
 	if !found {
-		// No version context available — treat as first install and skip.
+		// No version context available, so the version range cannot be evaluated.
 		return nil
 	}
 
 	upgradePath := componentCtx.GetUpgradePath()
-	if upgradePath.CurrentVersion == "" {
-		// First install — no transitional state to fix.
-		return nil
-	}
 
 	applies, err := inVersionRange(upgradePath.NextVersion, reg.MinVersion, reg.MaxVersion)
 	if err != nil {
@@ -128,7 +124,7 @@ func (p *PreparedRunner) runOne(reg Registration, componentName string, ctx comp
 		return fmt.Errorf("migration %q failed: %w", reg.Package, err)
 	}
 
-	if err := MarkCompleted(p.repoRoot, p.fs, p.state, reg.Package); err != nil {
+	if err := MarkCompleted(p.targetPath, p.fs, p.state, reg.Package); err != nil {
 		return fmt.Errorf("failed to record completed migration %q: %w", reg.Package, err)
 	}
 	p.completed[reg.Package] = struct{}{}

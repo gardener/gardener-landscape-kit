@@ -36,14 +36,14 @@ type State struct {
 	CompletedMigrations []StateEntry `json:"completedMigrations,omitempty"`
 }
 
-func stateFilePath(repoRoot string) string {
-	return filepath.Join(repoRoot, files.GLKSystemDirName, version.MetaDirName, StateFileName)
+func stateFilePath(targetPath string) string {
+	return filepath.Join(targetPath, files.GLKSystemDirName, version.MetaDirName, StateFileName)
 }
 
 // ReadState reads the migration state from .glk/meta/migration-state.yaml.
 // Returns an empty State if the file does not exist.
-func ReadState(repoRoot string, fs afero.Afero) (*State, error) {
-	path := stateFilePath(repoRoot)
+func ReadState(targetPath string, fs afero.Afero) (*State, error) {
+	path := stateFilePath(targetPath)
 	exists, err := fs.Exists(path)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check migration state file: %w", err)
@@ -65,8 +65,8 @@ func ReadState(repoRoot string, fs afero.Afero) (*State, error) {
 }
 
 // WriteState writes the migration state to .glk/meta/migration-state.yaml.
-func WriteState(repoRoot string, fs afero.Afero, state *State) error {
-	dir := filepath.Join(repoRoot, files.GLKSystemDirName, version.MetaDirName)
+func WriteState(targetPath string, fs afero.Afero, state *State) error {
+	dir := filepath.Join(targetPath, files.GLKSystemDirName, version.MetaDirName)
 	if err := fs.MkdirAll(dir, 0744); err != nil {
 		return fmt.Errorf("failed to create migration state directory: %w", err)
 	}
@@ -76,19 +76,19 @@ func WriteState(repoRoot string, fs afero.Afero, state *State) error {
 		return fmt.Errorf("failed to marshal migration state: %w", err)
 	}
 
-	if err := fs.WriteFile(stateFilePath(repoRoot), data, 0644); err != nil {
+	if err := fs.WriteFile(stateFilePath(targetPath), data, 0644); err != nil {
 		return fmt.Errorf("failed to write migration state file: %w", err)
 	}
 	return nil
 }
 
 // MarkCompleted adds a completed entry for the given package and writes the state.
-func MarkCompleted(repoRoot string, fs afero.Afero, state *State, pkg string) error {
+func MarkCompleted(targetPath string, fs afero.Afero, state *State, pkg string) error {
 	state.CompletedMigrations = append(state.CompletedMigrations, StateEntry{
 		Package:     pkg,
 		CompletedAt: time.Now().UTC(),
 	})
-	return WriteState(repoRoot, fs, state)
+	return WriteState(targetPath, fs, state)
 }
 
 // RemoveStaleEntries removes state entries whose package paths are not in the given registered set.

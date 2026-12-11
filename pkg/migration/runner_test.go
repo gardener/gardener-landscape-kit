@@ -7,6 +7,7 @@ package migration_test
 import (
 	"errors"
 	"fmt"
+	"path/filepath"
 
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
@@ -49,16 +50,16 @@ func (f *fakeContext) FindComponentContext(name string) (components.ComponentCon
 
 // fakeOptions implements components.Options for tests.
 type fakeOptions struct {
-	fs       afero.Afero
-	repoRoot string
-	logger   logr.Logger
+	fs         afero.Afero
+	targetPath string
+	logger     logr.Logger
 }
 
 func (o *fakeOptions) GetComponentsVector(_ string) (utilscomponentvector.Interface, error) {
 	return nil, nil
 }
-func (o *fakeOptions) GetRepoRoot() string                    { return o.repoRoot }
-func (o *fakeOptions) GetTargetPath() string                  { return o.repoRoot }
+func (o *fakeOptions) GetRepoRoot() string                    { return filepath.Dir(o.targetPath) }
+func (o *fakeOptions) GetTargetPath() string                  { return o.targetPath }
 func (o *fakeOptions) GetFilesystem() afero.Afero             { return o.fs }
 func (o *fakeOptions) GetLogger() logr.Logger                 { return o.logger }
 func (o *fakeOptions) GetMergeMode() configv1alpha1.MergeMode { return "" }
@@ -109,17 +110,17 @@ func mustNewRunner(regs []Registration) *Runner {
 
 var _ = Describe("Runner", func() {
 	var (
-		fs       afero.Afero
-		repoRoot string
-		opts     components.Options
-		lopts    components.LandscapeOptions
+		fs         afero.Afero
+		targetPath string
+		opts       components.Options
+		lopts      components.LandscapeOptions
 	)
 
 	BeforeEach(func() {
 		fs = afero.Afero{Fs: afero.NewMemMapFs()}
-		repoRoot = "/repo"
-		opts = &fakeOptions{fs: fs, repoRoot: repoRoot, logger: logr.Discard()}
-		lopts = &fakeLandscapeOptions{fakeOptions{fs: fs, repoRoot: repoRoot, logger: logr.Discard()}}
+		targetPath = "/repo/base"
+		opts = &fakeOptions{fs: fs, targetPath: targetPath, logger: logr.Discard()}
+		lopts = &fakeLandscapeOptions{fakeOptions{fs: fs, targetPath: targetPath, logger: logr.Discard()}}
 	})
 
 	Describe("#Prepare / #RunComponentBase", func() {
@@ -141,7 +142,7 @@ var _ = Describe("Runner", func() {
 			Expect(prepared.RunMigrateBase("mycomp", ctx, opts)).To(Succeed())
 			Expect(migrator.baseCalled).To(BeTrue())
 
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(HaveLen(1))
 			Expect(state.CompletedMigrations[0].Package).To(Equal("example.com/migrations/m1"))
@@ -186,7 +187,7 @@ var _ = Describe("Runner", func() {
 			Expect(err.Error()).To(ContainSubstring("invalid version range"))
 		})
 
-		It("should not run a migration on first install (CurrentVersion empty)", func() {
+		It("should run a migration on first install (CurrentVersion empty)", func() {
 			migrator := &fakeMigrator{}
 			componentCtx := &fakeComponentContext{currentVersion: "", nextVersion: "1.5.0"}
 			ctx := newFakeContext("mycomp", componentCtx)
@@ -202,7 +203,28 @@ var _ = Describe("Runner", func() {
 			prepared, err := runner.Prepare(opts)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(prepared.RunMigrateBase("mycomp", ctx, opts)).To(Succeed())
-			Expect(migrator.baseCalled).To(BeFalse())
+			Expect(migrator.baseCalled).To(BeTrue())
+		})
+
+		It("should store the migration state in the target path instead of the repository root", func() {
+			migrator := &fakeMigrator{}
+			ctx := newFakeContext("mycomp", &fakeComponentContext{currentVersion: "1.0.0", nextVersion: "1.5.0"})
+
+			runner := mustNewRunner([]Registration{{
+				ComponentName: "mycomp",
+				Package:       "example.com/migrations/m1",
+				MinVersion:    "1.0.0",
+				MaxVersion:    "2.0.0",
+				Migrator:      migrator,
+			}})
+
+			prepared, err := runner.Prepare(opts)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(prepared.RunMigrateBase("mycomp", ctx, opts)).To(Succeed())
+
+			stateFile := filepath.Join(opts.GetTargetPath(), ".glk", "meta", StateFileName)
+			Expect(fs.Exists(stateFile)).To(BeTrue())
+			Expect(fs.Exists(filepath.Join(opts.GetRepoRoot(), ".glk", "meta", StateFileName))).To(BeFalse())
 		})
 
 		It("should not run a migration when NextVersion is below MinVersion", func() {
@@ -287,7 +309,7 @@ var _ = Describe("Runner", func() {
 			ctx := newFakeContext("mycomp", componentCtx)
 
 			state := &State{CompletedMigrations: []StateEntry{{Package: "example.com/migrations/m1"}}}
-			Expect(WriteState(repoRoot, fs, state)).To(Succeed())
+			Expect(WriteState(targetPath, fs, state)).To(Succeed())
 
 			runner := mustNewRunner([]Registration{{
 				ComponentName: "mycomp",
@@ -322,7 +344,7 @@ var _ = Describe("Runner", func() {
 			Expect(m2.baseCalled).To(BeFalse())
 
 			// Failed migration must NOT be recorded as completed.
-			state, readErr := ReadState(repoRoot, fs)
+			state, readErr := ReadState(targetPath, fs)
 			Expect(readErr).NotTo(HaveOccurred())
 			packages := make([]string, len(state.CompletedMigrations))
 			for i, e := range state.CompletedMigrations {
@@ -336,7 +358,7 @@ var _ = Describe("Runner", func() {
 			ctx := newFakeContext("mycomp", componentCtx)
 
 			state := &State{CompletedMigrations: []StateEntry{{Package: "example.com/migrations/dropped"}}}
-			Expect(WriteState(repoRoot, fs, state)).To(Succeed())
+			Expect(WriteState(targetPath, fs, state)).To(Succeed())
 
 			runner := mustNewRunner([]Registration{{
 				ComponentName: "mycomp",
@@ -350,7 +372,7 @@ var _ = Describe("Runner", func() {
 			Expect(err).NotTo(HaveOccurred())
 			Expect(prepared.RunMigrateBase("mycomp", ctx, opts)).To(Succeed())
 
-			read, err := ReadState(repoRoot, fs)
+			read, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			for _, e := range read.CompletedMigrations {
 				Expect(e.Package).NotTo(Equal("example.com/migrations/dropped"))
@@ -412,7 +434,7 @@ var _ = Describe("Runner", func() {
 			Expect(m1.baseCalled).To(BeTrue())
 			Expect(m2.baseCalled).To(BeTrue())
 
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(HaveLen(2))
 		})
@@ -437,7 +459,7 @@ var _ = Describe("Runner", func() {
 			Expect(prepared.RunMigrateLandscape("mycomp", ctx, lopts)).To(Succeed())
 			Expect(migrator.landscapeCalled).To(BeTrue())
 
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(HaveLen(1))
 			Expect(state.CompletedMigrations[0].Package).To(Equal("example.com/migrations/m1"))
@@ -490,7 +512,7 @@ var _ = Describe("Runner", func() {
 			Expect(dual.landscapeCalled).To(BeFalse())
 
 			// Only one state entry.
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(HaveLen(1))
 		})
@@ -521,7 +543,7 @@ var _ = Describe("Runner", func() {
 			Expect(dual.landscapeCalled).To(BeFalse())
 
 			// Only one state entry.
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(HaveLen(1))
 		})

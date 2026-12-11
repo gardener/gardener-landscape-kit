@@ -53,14 +53,13 @@ func scaffold(repoRoot string, files map[string]string) {
 	Expect(os.MkdirAll(filepath.Join(repoRoot, "pkg", "registry"), 0755)).To(Succeed())
 }
 
-func runGenerator(repoRoot string) (stdout, stderr string, err error) {
+func runGenerator(repoRoot string) (stderr string, err error) {
 	GinkgoHelper()
 	cmd := exec.Command(generatorBin, repoRoot)
-	var outBuf, errBuf strings.Builder
-	cmd.Stdout = &outBuf
+	var errBuf strings.Builder
 	cmd.Stderr = &errBuf
 	err = cmd.Run()
-	return outBuf.String(), errBuf.String(), err
+	return errBuf.String(), err
 }
 
 var _ = Describe("Main", func() {
@@ -124,7 +123,7 @@ var _ = Describe("generator (integration)", func() {
 		scaffold(dir, map[string]string{
 			"pkg/components/.keep": "",
 		})
-		_, stderr, err := runGenerator(dir)
+		stderr, err := runGenerator(dir)
 		Expect(err).NotTo(HaveOccurred(), "stderr: %s", stderr)
 
 		out := filepath.Join(dir, "pkg", "registry", "zz_generated_migrations.go")
@@ -147,7 +146,7 @@ migrations:
     package: example.com/migrations/m1
 `,
 		})
-		_, stderr, err := runGenerator(dir)
+		stderr, err := runGenerator(dir)
 		Expect(err).To(HaveOccurred())
 		Expect(stderr).To(ContainSubstring("example.com/migrations/m1"))
 	})
@@ -161,7 +160,7 @@ migrations:
     maxVersion: "2.0.0"
 `,
 		})
-		_, stderr, err := runGenerator(dir)
+		stderr, err := runGenerator(dir)
 		Expect(err).To(HaveOccurred())
 		Expect(stderr).To(ContainSubstring("package"))
 	})
@@ -174,7 +173,7 @@ migrations:
   - package: example.com/migrations/m1
 `,
 		})
-		_, stderr, err := runGenerator(dir)
+		stderr, err := runGenerator(dir)
 		Expect(err).To(HaveOccurred())
 		Expect(stderr).To(SatisfyAny(
 			ContainSubstring("minVersion"),

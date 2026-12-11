@@ -17,18 +17,18 @@ import (
 
 var _ = Describe("State", func() {
 	var (
-		fs       afero.Afero
-		repoRoot string
+		fs         afero.Afero
+		targetPath string
 	)
 
 	BeforeEach(func() {
 		fs = afero.Afero{Fs: afero.NewMemMapFs()}
-		repoRoot = "/repo"
+		targetPath = "/repo"
 	})
 
 	Describe("#ReadState", func() {
 		It("should return an empty state when the file does not exist", func() {
-			state, err := ReadState(repoRoot, fs)
+			state, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(state.CompletedMigrations).To(BeEmpty())
 		})
@@ -39,9 +39,9 @@ var _ = Describe("State", func() {
 					{Package: "example.com/pkg/migrations/m1"},
 				},
 			}
-			Expect(WriteState(repoRoot, fs, state)).To(Succeed())
+			Expect(WriteState(targetPath, fs, state)).To(Succeed())
 
-			read, err := ReadState(repoRoot, fs)
+			read, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(read.CompletedMigrations).To(HaveLen(1))
 			Expect(read.CompletedMigrations[0].Package).To(Equal("example.com/pkg/migrations/m1"))
@@ -51,12 +51,12 @@ var _ = Describe("State", func() {
 	Describe("#MarkCompleted", func() {
 		It("should append an entry and persist it", func() {
 			state := &State{}
-			Expect(MarkCompleted(repoRoot, fs, state, "example.com/pkg/migrations/m1")).To(Succeed())
+			Expect(MarkCompleted(targetPath, fs, state, "example.com/pkg/migrations/m1")).To(Succeed())
 			Expect(state.CompletedMigrations).To(HaveLen(1))
 			Expect(state.CompletedMigrations[0].Package).To(Equal("example.com/pkg/migrations/m1"))
 
 			// Verify the file was written.
-			read, err := ReadState(repoRoot, fs)
+			read, err := ReadState(targetPath, fs)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(read.CompletedMigrations).To(HaveLen(1))
 		})
@@ -107,9 +107,9 @@ var _ = Describe("State", func() {
 	Describe("state file path", func() {
 		It("should write to .glk/meta/migration-state.yaml", func() {
 			state := &State{}
-			Expect(WriteState(repoRoot, fs, state)).To(Succeed())
+			Expect(WriteState(targetPath, fs, state)).To(Succeed())
 
-			expectedPath := filepath.Join(repoRoot, ".glk", "meta", StateFileName)
+			expectedPath := filepath.Join(targetPath, ".glk", "meta", StateFileName)
 			exists, err := fs.Exists(expectedPath)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(exists).To(BeTrue())

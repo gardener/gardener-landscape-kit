@@ -29,7 +29,7 @@ type Interface interface {
 }
 ```
 
-The interface is defined in `pkg/migration/types.go`. Both methods must be implemented; return `nil` from either if no work is needed in that generation context. Whichever phase runs first marks the migration as completed — the other phase then skips it.
+The interface is defined in `pkg/migration/types.go`. Both methods must be implemented; return `nil` from either if no work is needed in that generation context.
 
 The `ctx` parameter is the same `components.Context` that `GenerateBase`/`GenerateLandscape` receive — the full component registry for the current run. Use it to access other component contexts when a migration spans multiple components. For the common case of inspecting the current component's upgrade path, call `ctx.FindComponentContext(componentName)`:
 
@@ -37,7 +37,7 @@ The `ctx` parameter is the same `components.Context` that `GenerateBase`/`Genera
 compCtx, found := ctx.FindComponentContext("garden")
 if found {
     path := compCtx.GetUpgradePath()
-    // path.CurrentVersion — version currently on disk (empty string on first install)
+    // path.CurrentVersion — version currently deployed (value taken from component.yaml state file)
     // path.NextVersion    — version being deployed
 }
 ```
@@ -110,7 +110,7 @@ migrations:
 | `maxVersion` | Last component version (inclusive) for which this migration should run. |
 | `package` | Fully-qualified Go package path. Must export a `Migration` type satisfying at least one migration interface. Used as the unique migration ID. |
 
-The version check is applied against `NextVersion` (the version being deployed). The migration does **not** run on a first install (`CurrentVersion == ""`).
+The version check is applied against `NextVersion` (the version being deployed). Migrations also run on the initial generation of a component (`CurrentVersion == ""`), because the generation is idempotent and the state produced by it may itself need to be migrated.
 
 ### 3. Run code generation
 
@@ -121,11 +121,14 @@ make generate
 ```
 
 This walks all `meta.yaml` files and regenerates `pkg/registry/zz_generated_migrations.go`, which wires every registered migration package into the runner.
+Afterwards, it also updates the dependencies of the `gardener-landscape-kit` binary in `dev-setup/skaffold.yaml`, so the changes to this file (e.g. for a new or renamed migration package) need to be committed as well.
 
 ## Migration State
 
-The runner tracks completed migrations in `.glk/meta/migration-state.yaml` inside the target repository. The file is committed to the GitOps repository alongside the generated manifests. Example:
+The runner tracks completed migrations in `.glk/meta/migration-state.yaml` inside the target directory of the generated repository (`base.target` for the base, `landscape.target` for the landscape), so base and landscape each keep their own state, even in a monorepo.
+The file is committed to the GitOps repository alongside the generated manifests. 
 
+Example:
 ```yaml
 completedMigrations:
 - package: github.com/gardener/gardener-landscape-kit/pkg/components/gardener/garden/migrations/my-migration

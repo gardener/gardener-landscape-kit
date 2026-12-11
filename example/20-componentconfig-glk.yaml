@@ -10,7 +10,7 @@ kind: LandscapeKitConfiguration
 #   ignoreMissingComponents: false
 # repositories:
 #   base:
-#     target: ./
+#     target: ./base
 #     componentsFiles:
 #     - components.yaml
 #     - custom-components.yaml
@@ -20,7 +20,7 @@ kind: LandscapeKitConfiguration
 #     ref:
 #       branch: <branch-name> # only for GitRepository
 #       tag: <tag-name>
-#     baseLink: ./base
+#     baseLink: ./
 #     target: ./
 #     componentsFiles:
 #     - components.yaml
