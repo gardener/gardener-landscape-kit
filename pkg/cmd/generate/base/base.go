@@ -51,7 +51,7 @@ func NewCommand(globalOpts *cmd.Options) *cobra.Command {
 
 func run(_ context.Context, opts *options.Options) error {
 	fs := afero.Afero{Fs: afero.NewOsFs()}
-	componentOpts, err := components.NewOptions(opts, fs)
+	componentOpts, err := components.NewRepositoryOptions(opts, fs)
 	if err != nil {
 		return fmt.Errorf("failed to create component options: %w", err)
 	}

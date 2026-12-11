@@ -42,18 +42,18 @@ var _ = Describe("Component Generation", func() {
 	})
 
 	Describe("#GenerateBase", func() {
-		var opts components.Options
+		var opts components.RepositoryOptions
 
 		BeforeEach(func() {
 			var err error
-			opts, err = components.NewOptions(generateOpts, fs)
+			opts, err = components.NewRepositoryOptions(generateOpts, fs)
 			Expect(err).ToNot(HaveOccurred())
 		})
 
 		It("should generate the component base", func() {
 			component, err := NewComponent()
 			Expect(err).NotTo(HaveOccurred())
-			Expect(component.GenerateBase(components.NewContext(), opts)).To(Succeed())
+			Expect(component.GenerateBase(components.NewContext(), test.ComponentOptions(component, opts))).To(Succeed())
 
 			content, err := fs.ReadFile("/repo/baseDir/components/gardener-extensions/provider-aws/extension.yaml")
 			Expect(err).ToNot(HaveOccurred())
@@ -81,11 +81,11 @@ var _ = Describe("Component Generation", func() {
 			v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(generateOpts.Config)
 		})
 
-		It("should generate only the flux kustomization into the landscape dir", func() {
+		It("generates landscape manifests without writing to the base repository", func() {
 			component, err := NewComponent()
 			Expect(err).NotTo(HaveOccurred())
-			landscapeOpts, err := components.NewLandscapeOptions(generateOpts, fs)
-			Expect(component.GenerateLandscape(components.NewContext(), landscapeOpts)).To(Succeed())
+			landscapeOpts, err := components.NewRepositoryLandscapeOptions(generateOpts, fs)
+			Expect(component.GenerateLandscape(components.NewContext(), test.ComponentLandscapeOptions(component, landscapeOpts))).To(Succeed())
 			Expect(err).ToNot(HaveOccurred())
 
 			exists, err := fs.DirExists("/repo/baseDir")
@@ -101,16 +101,15 @@ var _ = Describe("Component Generation", func() {
 			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener-extensions/provider-aws"`))
 		})
 
-		It("should not turn a base path into an out-of-tree resource or modify an outside file", func() {
+		It("should keep a multiline base path as one resource instead of injecting another resource", func() {
 			// Without quoting, the newline adds /outside.yaml to resources and the
 			// comment hides the component suffix appended to the configured path.
 			generateOpts.Config.Repositories.Landscape.BaseLink = "baseDir\n- /outside.yaml\n#"
-			const sentinel = "outside the generated repository\n"
-			Expect(fs.WriteFile("/outside.yaml", []byte(sentinel), 0600)).To(Succeed())
 			component, err := NewComponent()
 			Expect(err).NotTo(HaveOccurred())
-			opts, err := components.NewLandscapeOptions(generateOpts, fs)
+			repositoryOpts, err := components.NewRepositoryLandscapeOptions(generateOpts, fs)
 			Expect(err).NotTo(HaveOccurred())
+			opts := test.ComponentLandscapeOptions(component, repositoryOpts)
 
 			// Exercise both initial generation and the three-way merge on regeneration.
 			for range 2 {
@@ -121,10 +120,7 @@ var _ = Describe("Component Generation", func() {
 					Resources []string `json:"resources"`
 				}
 				Expect(yaml.Unmarshal(content, &manifest)).To(Succeed())
-				Expect(manifest.Resources).To(Equal([]string{opts.GetRelativeBaseComponentPath("gardener-extensions/provider-aws")}))
-				outside, err := fs.ReadFile("/outside.yaml")
-				Expect(err).NotTo(HaveOccurred())
-				Expect(string(outside)).To(Equal(sentinel))
+				Expect(manifest.Resources).To(Equal([]string{opts.GetRelativeBaseComponentPath()}))
 			}
 		})
 

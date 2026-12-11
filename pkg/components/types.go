@@ -6,6 +6,7 @@ package components
 
 import (
 	_ "embed"
+	"fmt"
 
 	"sigs.k8s.io/yaml"
 )
@@ -13,6 +14,12 @@ import (
 const (
 	// DirName is the directory name where components are stored.
 	DirName = "components"
+	// RepoRootPrefix anchors a component directory at the repository root.
+	RepoRootPrefix = "$REPO_ROOT/"
+	// TargetDirPrefix anchors a component directory at the configured target directory.
+	TargetDirPrefix = "$TARGET_DIR/"
+	// ComponentsRootPrefix anchors a component directory under the target's components directory.
+	ComponentsRootPrefix = "$COMPONENTS_ROOT/"
 )
 
 // Interface is the components interface that each component must implement.
@@ -45,7 +52,7 @@ type MigrationEntry struct {
 type Metadata struct {
 	// Name is the component name.
 	Name string `json:"name"`
-	// Directory is the directory, where the components store their generated files. It is relative to the base or landscape target directory.
+	// Directory is rooted at exactly one of RepoRootPrefix, TargetDirPrefix, or ComponentsRootPrefix.
 	Directory string `json:"directory"`
 	// ComponentRef is the component reference to a component in the component vector.
 	ComponentRef *string `json:"componentRef,omitempty"`
@@ -61,6 +68,11 @@ func NewMetadata(yamlBytes []byte) (*Metadata, error) {
 	metadata := &Metadata{}
 	if err := yaml.Unmarshal(yamlBytes, metadata); err != nil {
 		return nil, err
+	}
+	if metadata.Directory != "" {
+		if _, _, err := parseComponentDirectory(metadata.Directory); err != nil {
+			return nil, fmt.Errorf("invalid component directory: %w", err)
+		}
 	}
 	return metadata, nil
 }

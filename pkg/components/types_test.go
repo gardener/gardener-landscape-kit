@@ -28,6 +28,19 @@ var _ = Describe("Types", func() {
 		logger = logr.Discard()
 	})
 
+	Describe("NewMetadata", func() {
+		It("accepts an allowlisted anchored directory", func() {
+			metadata, err := components.NewMetadata([]byte("name: test\ndirectory: $REPO_ROOT/.github\n"))
+			Expect(err).NotTo(HaveOccurred())
+			Expect(metadata.Directory).To(Equal("$REPO_ROOT/.github"))
+		})
+
+		It("rejects directory traversal during metadata loading", func() {
+			_, err := components.NewMetadata([]byte("name: test\ndirectory: $REPO_ROOT/../outside\n"))
+			Expect(err).To(MatchError(ContainSubstring("invalid component directory")))
+		})
+	})
+
 	Describe("Options", func() {
 		var (
 			opts         *options.Options
@@ -48,7 +61,7 @@ var _ = Describe("Types", func() {
 			It("should return the target path", func() {
 				opts.TargetDirPath = "/path/to/target"
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(componentOpts.GetTargetPath()).To(Equal("/path/to/target"))
@@ -57,7 +70,7 @@ var _ = Describe("Types", func() {
 			It("should return empty path when not set", func() {
 				opts.TargetDirPath = ""
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(componentOpts.GetTargetPath()).To(Equal("."))
@@ -66,7 +79,7 @@ var _ = Describe("Types", func() {
 			It("should return a cleaned path", func() {
 				opts.TargetDirPath = "/path/to/target/../landscape"
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(componentOpts.GetTargetPath()).To(Equal("/path/to/landscape"))
@@ -75,7 +88,7 @@ var _ = Describe("Types", func() {
 
 		Describe("#GetFilesystem", func() {
 			It("should return the filesystem", func() {
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(componentOpts.GetFilesystem()).To(Equal(fs))
@@ -88,7 +101,7 @@ var _ = Describe("Types", func() {
 					Log: logger,
 				}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(componentOpts.GetLogger()).To(Equal(logger))
@@ -103,7 +116,7 @@ var _ = Describe("Types", func() {
 			})
 
 			It("should return an empty component vector when no component vector file is provided", func() {
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -117,7 +130,7 @@ var _ = Describe("Types", func() {
 				opts.Config = &v1alpha1.LandscapeKitConfiguration{}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(opts.Config)
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -141,7 +154,7 @@ var _ = Describe("Types", func() {
 
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"components.yaml"}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -162,7 +175,7 @@ var _ = Describe("Types", func() {
 
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"components.yaml"}
 
-				_, err = components.NewOptions(opts, fs)
+				_, err = components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).To(MatchError("failed to create component vector: failed to parse override component vector: error converting YAML to JSON: yaml: mapping values are not allowed in this context"))
 			})
@@ -178,7 +191,7 @@ var _ = Describe("Types", func() {
 
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"components.yaml"}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -195,7 +208,7 @@ var _ = Describe("Types", func() {
 
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"components.yaml"}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -218,7 +231,7 @@ var _ = Describe("Types", func() {
 				Expect(fs.WriteFile("/path/to/target/extras/override.yaml", []byte(overrideYAML), 0644)).To(Succeed())
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"components.yaml", "extras/override.yaml"}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -232,7 +245,7 @@ var _ = Describe("Types", func() {
 			It("should error when a configured override file is missing", func() {
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"extras/missing.yaml"}
 
-				_, err := components.NewOptions(opts, fs)
+				_, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).To(MatchError(ContainSubstring(`failed to read component vector override file: open /path/to/target/extras/missing.yaml: file does not exist`)))
 			})
 
@@ -251,7 +264,7 @@ var _ = Describe("Types", func() {
 				Expect(fs.WriteFile("/path/to/target/second.yaml", []byte(secondYAML), 0644)).To(Succeed())
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"first.yaml", "second.yaml"}
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(componentDir)
@@ -305,7 +318,7 @@ var _ = Describe("Types", func() {
 `
 				Expect(fs.WriteFile(localComponentsFile, []byte(localYAML), 0644)).To(Succeed())
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(relativeCompDir)
@@ -339,7 +352,7 @@ var _ = Describe("Types", func() {
 `
 				Expect(fs.WriteFile(localComponentsFile, []byte(localYAML), 0644)).To(Succeed())
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				_, err = componentOpts.GetComponentsVector(relativeCompDir)
@@ -353,7 +366,7 @@ var _ = Describe("Types", func() {
 `
 				Expect(fs.WriteFile(localComponentsFile, []byte(localYAML), 0644)).To(Succeed())
 
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				_, err = componentOpts.GetComponentsVector(relativeCompDir)
@@ -361,7 +374,7 @@ var _ = Describe("Types", func() {
 			})
 
 			It("should succeed when no local override file exists", func() {
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := componentOpts.GetComponentsVector(relativeCompDir)
@@ -384,7 +397,7 @@ var _ = Describe("Types", func() {
 				}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(opts.Config)
 
-				result, err := components.NewOptions(opts, fs)
+				result, err := components.NewRepositoryOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
@@ -425,7 +438,7 @@ var _ = Describe("Types", func() {
 
 		Describe("#GetLandscapeURL", func() {
 			It("should return the landscape repository URL", func() {
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(landscapeOpts.GetLandscapeURL()).To(Equal("https://github.com/example/repo.git"))
@@ -434,7 +447,7 @@ var _ = Describe("Types", func() {
 
 		Describe("#GetLandscapeRef", func() {
 			It("should return the landscape repository ref", func() {
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(landscapeOpts.GetLandscapeRef()).To(Equal(opts.Config.Repositories.Landscape.Ref))
@@ -445,7 +458,7 @@ var _ = Describe("Types", func() {
 			It("should return baseLink joined with base.target", func() {
 				opts.Config.Repositories.Landscape.BaseLink = "./base"
 
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(landscapeOpts.GetRelativeBasePath()).To(Equal("base/content"))
@@ -456,32 +469,10 @@ var _ = Describe("Types", func() {
 			It("should return the landscape path", func() {
 				opts.Config.Repositories.Landscape.Target = "./landscape"
 
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(landscapeOpts.GetRelativeLandscapePath()).To(Equal("./landscape"))
-			})
-		})
-
-		Describe("#GetRelativeBaseComponentPath", func() {
-			It("should return the relative path from a landscape component dir to the corresponding base component dir", func() {
-				opts.Config.Repositories.Landscape.Target = "landscapes/showroom"
-				opts.Config.Repositories.Landscape.BaseLink = "base"
-
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
-
-				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../../base/content/components/gardener/garden"))
-			})
-
-			It("should handle a single-segment landscape target", func() {
-				opts.Config.Repositories.Landscape.Target = "landscape"
-				opts.Config.Repositories.Landscape.BaseLink = "base"
-
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
-
-				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetRelativeBaseComponentPath("gardener/garden")).To(Equal("../../../../base/content/components/gardener/garden"))
 			})
 		})
 
@@ -508,7 +499,7 @@ var _ = Describe("Types", func() {
 				}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(opts.Config)
 
-				result, err := components.NewLandscapeOptions(opts, fs)
+				result, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
 				Expect(result).NotTo(BeNil())
@@ -546,7 +537,7 @@ var _ = Describe("Types", func() {
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"baseDir/components.yaml"}
 				opts.Config.Repositories.Landscape.ComponentsFiles = []string{"landscapeDir/components.yaml"}
 
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := landscapeOpts.GetComponentsVector(componentDir)
@@ -597,7 +588,7 @@ var _ = Describe("Types", func() {
 				opts.Config.Repositories.Base.ComponentsFiles = []string{"baseDir/components.yaml", "baseDir/overrides/base.yaml"}
 				opts.Config.Repositories.Landscape.ComponentsFiles = []string{"landscapeDir/components.yaml", "overrides/landscape.yaml"}
 
-				landscapeOpts, err := components.NewLandscapeOptions(opts, fs)
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 
 				componentsVector, err := landscapeOpts.GetComponentsVector(componentDir)
@@ -612,7 +603,7 @@ var _ = Describe("Types", func() {
 				opts.TargetDirPath = "/path/to/target"
 				opts.Config.Repositories.Landscape.ComponentsFiles = []string{"overrides/missing.yaml"}
 
-				_, err := components.NewLandscapeOptions(opts, fs)
+				_, err := components.NewRepositoryLandscapeOptions(opts, fs)
 				Expect(err).To(MatchError(ContainSubstring(`failed to read component vector override file: open /path/to/target/overrides/missing.yaml: file does not exist`)))
 			})
 		})

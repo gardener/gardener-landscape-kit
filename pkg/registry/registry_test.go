@@ -29,8 +29,8 @@ var _ = Describe("Registry", func() {
 		log logr.Logger
 
 		config           *v1alpha1.LandscapeKitConfiguration
-		options          components.Options
-		landscapeOptions components.LandscapeOptions
+		options          components.RepositoryOptions
+		landscapeOptions components.RepositoryLandscapeOptions
 	)
 
 	BeforeEach(func() {
@@ -45,7 +45,7 @@ var _ = Describe("Registry", func() {
 		v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(config)
 
 		var err error
-		options, err = components.NewOptions(
+		options, err = components.NewRepositoryOptions(
 			&generateoptions.Options{
 				Options: &cmd.Options{Log: log},
 				Config:  config,
@@ -54,7 +54,7 @@ var _ = Describe("Registry", func() {
 		)
 		Expect(err).NotTo(HaveOccurred())
 
-		landscapeOptions, err = components.NewLandscapeOptions(
+		landscapeOptions, err = components.NewRepositoryLandscapeOptions(
 			&generateoptions.Options{
 				Options: &cmd.Options{Log: log},
 				Config:  config,
@@ -169,7 +169,9 @@ var _ = Describe("Registry", func() {
 
 			err := reg.GenerateBase(options)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(receivedOpts).To(Equal(options))
+			Expect(receivedOpts.GetRepoRoot()).To(Equal(options.GetRepoRoot()))
+			Expect(receivedOpts.GetFilesystem()).To(Equal(options.GetFilesystem()))
+			Expect(receivedOpts.GetTargetPath()).To(Equal(options.GetTargetPath()))
 		})
 
 		It("should return error if a component fails", func() {
@@ -256,7 +258,9 @@ var _ = Describe("Registry", func() {
 
 			err := reg.GenerateLandscape(landscapeOptions)
 			Expect(err).NotTo(HaveOccurred())
-			Expect(receivedOpts).To(Equal(landscapeOptions))
+			Expect(receivedOpts.GetRepoRoot()).To(Equal(landscapeOptions.GetRepoRoot()))
+			Expect(receivedOpts.GetFilesystem()).To(Equal(landscapeOptions.GetFilesystem()))
+			Expect(receivedOpts.GetLandscapeURL()).To(Equal(landscapeOptions.GetLandscapeURL()))
 		})
 
 		It("should return error if a component fails", func() {
@@ -308,7 +312,7 @@ var _ = Describe("Registry", func() {
   version: v1.0.0`), 0777)).To(Succeed())
 			config.Repositories.Landscape.ComponentsFiles = []string{"components.yaml"}
 			var err error
-			landscapeOptions, err = components.NewLandscapeOptions(
+			landscapeOptions, err = components.NewRepositoryLandscapeOptions(
 				&generateoptions.Options{
 					Options: &cmd.Options{Log: log},
 					Config:  config,
@@ -377,11 +381,11 @@ var _ = Describe("Registry", func() {
 			Expect(fs.WriteFile(filepath.Join(componentDir, "file.tpl"), []byte("{{ .version }} {{ .resources.chart.ociImage.tag }}"), 0644)).To(Succeed())
 
 			if generateLandscape {
-				componentOpts, err := components.NewLandscapeOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(reg.GenerateLandscape(componentOpts)).To(Succeed())
 			} else {
-				componentOpts, err := components.NewOptions(opts, fs)
+				componentOpts, err := components.NewRepositoryOptions(opts, fs)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(reg.GenerateBase(componentOpts)).To(Succeed())
 			}
@@ -452,6 +456,50 @@ var _ = Describe("Registry", func() {
 			err := reg.GenerateBase(options)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(callOrder).To(Equal([]string{"comp1-base", "comp2-base", "comp3-base"}))
+		})
+
+		It("should supply resolved paths for component defaults and repository-root origins", func() {
+			cfg := &v1alpha1.LandscapeKitConfiguration{
+				Repositories: &v1alpha1.RepositoriesConfig{
+					Base:      &v1alpha1.BaseRepositoryConfig{Target: "content"},
+					Landscape: &v1alpha1.LandscapeRepositoryConfig{URL: "https://example.org/landscape", BaseLink: "base", Target: "landscapes/local"},
+				},
+			}
+			v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(cfg)
+			fs := afero.Afero{Fs: afero.NewMemMapFs()}
+			Expect(fs.MkdirAll("/repo/content", 0700)).To(Succeed())
+			Expect(fs.MkdirAll("/repo/landscapes/local", 0700)).To(Succeed())
+			generateOpts := &generateoptions.Options{Options: &cmd.Options{Log: logr.Discard()}, Config: cfg, TargetDirPath: "/repo"}
+			base, err := components.NewRepositoryOptions(generateOpts, fs)
+			Expect(err).NotTo(HaveOccurred())
+			landscape, err := components.NewRepositoryLandscapeOptions(generateOpts, fs)
+			Expect(err).NotTo(HaveOccurred())
+
+			var receivedBase, receivedRootBase components.Options
+			var receivedLandscape, receivedRootLandscape components.LandscapeOptions
+			example := &mockComponent{
+				metadata:              &components.Metadata{Name: "example", Directory: "$TARGET_DIR/custom/default"},
+				generateBaseFunc:      func(opts components.Options) error { receivedBase = opts; return nil },
+				generateLandscapeFunc: func(opts components.LandscapeOptions) error { receivedLandscape = opts; return nil },
+			}
+			root := &mockComponent{
+				metadata:              &components.Metadata{Name: "root", Directory: "$REPO_ROOT/tooling"},
+				generateBaseFunc:      func(opts components.Options) error { receivedRootBase = opts; return nil },
+				generateLandscapeFunc: func(opts components.LandscapeOptions) error { receivedRootLandscape = opts; return nil },
+			}
+
+			Expect(reg.RegisterComponent(logr.Discard(), example)).To(Succeed())
+			Expect(reg.RegisterComponent(logr.Discard(), root)).To(Succeed())
+			Expect(reg.GenerateBase(base)).To(Succeed())
+			Expect(reg.GenerateLandscape(landscape)).To(Succeed())
+
+			Expect(receivedBase.GetComponentTargetDirectory()).To(Equal("custom/default"))
+			Expect(receivedBase.GetComponentRepositoryPath()).To(Equal("content/custom/default"))
+			Expect(receivedRootBase.GetTargetPath()).To(Equal("/repo"))
+			Expect(receivedRootBase.GetComponentRepositoryPath()).To(Equal("tooling"))
+			Expect(receivedLandscape.GetComponentRepositoryPath()).To(Equal("landscapes/local/custom/default"))
+			Expect(receivedLandscape.GetRelativeBaseComponentPath()).To(Equal("../../../../base/content/custom/default"))
+			Expect(receivedRootLandscape.GetRelativeBaseComponentPath()).To(Equal("../base/tooling"))
 		})
 	})
 
@@ -559,6 +607,7 @@ var _ = Describe("Registry", func() {
 // mockComponent is a test helper that implements components.Interface
 type mockComponent struct {
 	name                    string
+	metadata                *components.Metadata
 	componentRef            string
 	captureCtx              func(components.Context)
 	generateBaseCalled      bool
@@ -569,6 +618,9 @@ type mockComponent struct {
 }
 
 func (m *mockComponent) GetComponentMetadata() *components.Metadata {
+	if m.metadata != nil {
+		return m.metadata
+	}
 	meta := &components.Metadata{Name: m.name}
 	if m.componentRef != "" {
 		meta.ComponentRef = &m.componentRef

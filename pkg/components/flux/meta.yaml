@@ -1,3 +1,3 @@
 name: flux
-directory: flux
+directory: $TARGET_DIR/flux
 componentRef: github.com/gardener/gardener-landscape-kit
