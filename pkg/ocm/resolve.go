@@ -28,36 +28,38 @@ import (
 )
 
 type ocmComponentsResolver struct {
-	log          logr.Logger
-	cfg          *configv1alpha1.LandscapeKitConfiguration
-	landscapeDir string
-	outputDir    string
-	debug        bool
-	workers      int
-	components   *components.Components
-	digests      *components.ReferenceDigests
-	repos        []*ociaccess.RepoAccess
+	log            logr.Logger
+	cfg            *configv1alpha1.LandscapeKitConfiguration
+	landscapeDir   string
+	outputDir      string
+	debug          bool
+	requireDigests bool
+	workers        int
+	components     *components.Components
+	digests        *components.ReferenceDigests
+	repos          []*ociaccess.RepoAccess
 }
 
 // ResolveOCMComponents resolves OCM components starting from a root component, processes their dependencies,
 // and writes component descriptors and image vectors to the specified output directory.
 func ResolveOCMComponents(log logr.Logger, cfg *configv1alpha1.LandscapeKitConfiguration, landscapeDir, outputDir string,
-	workers int, debug bool) error {
+	workers int, debug, requireDigests bool) error {
 	repos, err := createRepoAccesses(log, cfg.OCM)
 	if err != nil {
 		return err
 	}
 
 	resolver := &ocmComponentsResolver{
-		log:          log,
-		cfg:          cfg,
-		landscapeDir: landscapeDir,
-		outputDir:    outputDir,
-		debug:        debug,
-		workers:      workers,
-		components:   components.NewComponents(),
-		digests:      components.NewReferenceDigests(),
-		repos:        repos,
+		log:            log,
+		cfg:            cfg,
+		landscapeDir:   landscapeDir,
+		outputDir:      outputDir,
+		debug:          debug,
+		requireDigests: requireDigests,
+		workers:        workers,
+		components:     components.NewComponents(),
+		digests:        components.NewReferenceDigests(),
+		repos:          repos,
 	}
 
 	ctx := context.Background()
@@ -151,7 +153,7 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 	if err := walker.Walk(rootComponentReference); err != nil {
 		return fmt.Errorf("failed to walk components: %w", err)
 	}
-	if err := r.digests.Verify(); err != nil {
+	if err := r.digests.Verify(rootComponentReference, r.requireDigests); err != nil {
 		return fmt.Errorf("component reference digest verification failed: %w", err)
 	}
 	r.log.Info("Finished walking components successfully.", "count", r.components.ComponentsCount())
@@ -162,6 +164,9 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 // It always logs the actual digest, so that it can be copied into the configuration.
 func (r *ocmComponentsResolver) verifyRootDigest(descriptor *runtime.Descriptor) error {
 	pinned := r.cfg.OCM.RootComponent.Digest
+	if pinned == nil && r.requireDigests {
+		return fmt.Errorf("digests are required, but no digest is configured for root component %s", r.cfg.OCM.RootComponent.String())
+	}
 	if pinned == nil {
 		actual, err := algorithms.Digest(descriptor, algorithms.Default, "SHA-256")
 		if err != nil {

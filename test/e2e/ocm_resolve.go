@@ -82,7 +82,7 @@ var _ = Describe("Resolve OCM components", Label("Garden", "default", "ocm"), fu
 		}
 
 		By("Running resolve ocm")
-		Expect(ocm.ResolveOCMComponents(log, cfg, landscapeDir, outputDir, 1, false)).To(Succeed())
+		Expect(ocm.ResolveOCMComponents(log, cfg, landscapeDir, outputDir, 1, false, false)).To(Succeed())
 
 		By("Verifying the component vector was written")
 		vectorBytes, err := os.ReadFile(filepath.Join(landscapeDir, componentvector.ComponentVectorFilename)) // #nosec G304 -- controlled by test.
