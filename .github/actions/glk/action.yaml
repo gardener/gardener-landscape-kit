@@ -25,6 +25,13 @@ inputs:
 runs:
   using: composite
   steps:
+  - name: Reject pull_request_target
+    if: ${{ github.event_name == 'pull_request_target' }}
+    shell: bash
+    run: |
+      echo "::error::The GLK action must not run on pull_request_target because PR content could expose credentials. Use pull_request instead."
+      exit 1
+
   - name: Resolve GLK version
     id: glk-version
     shell: bash

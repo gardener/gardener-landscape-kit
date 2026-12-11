@@ -131,6 +131,11 @@ They can be consumed in two ways:
 
 Both options expose the same action and workflow.
 
+> [!CAUTION]
+> The GLK action and reusable workflow reject `pull_request_target`. They process PR-controlled files, which could expose
+> the base repository's credentials in this privileged event context. Use `pull_request` instead and set `fork-mode: true`
+> when calling the reusable workflow for fork PRs, so it checks for generated changes without pushing them.
+
 #### Reusable Workflow: `workflows/glk.yaml`
 
 This workflow can be called from another workflow to execute GLK commands in a pull request context. It:
