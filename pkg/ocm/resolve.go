@@ -34,6 +34,7 @@ type ocmComponentsResolver struct {
 	debug        bool
 	workers      int
 	components   *components.Components
+	digests      *components.ReferenceDigests
 	repos        []*ociaccess.RepoAccess
 }
 
@@ -54,6 +55,7 @@ func ResolveOCMComponents(log logr.Logger, cfg *configv1alpha1.LandscapeKitConfi
 		debug:        debug,
 		workers:      workers,
 		components:   components.NewComponents(),
+		digests:      components.NewReferenceDigests(),
 		repos:        repos,
 	}
 
@@ -133,6 +135,7 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 			return nil, fmt.Errorf("failed to write file %s: %w", filename, err)
 		}
 
+		r.digests.Add(result.Descriptor)
 		return r.components.AddComponentDependencies(result)
 	}
 
@@ -141,6 +144,9 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 
 	if err := walker.Walk(rootComponentReference); err != nil {
 		return fmt.Errorf("failed to walk components: %w", err)
+	}
+	if err := r.digests.Verify(); err != nil {
+		return fmt.Errorf("component reference digest verification failed: %w", err)
 	}
 	r.log.Info("Finished walking components successfully.", "count", r.components.ComponentsCount())
 	return nil
