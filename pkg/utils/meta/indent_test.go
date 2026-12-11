@@ -8,36 +8,26 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"github.com/spf13/afero"
-	"go.yaml.in/yaml/v4"
 
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 	. "github.com/gardener/gardener-landscape-kit/pkg/utils/meta"
 )
 
-var _ = Describe("YAML Preprocessing", func() {
-	Describe("#PreProcess and #PostProcess", func() {
-		It("should add and remove markers for left-aligned comments", func() {
-			input := []byte("# This is a comment\nkey: value\n# Another comment")
+var _ = Describe("YAML Comment Indentation", func() {
+	Describe("comment alignment preservation", func() {
+		It("should preserve left-aligned comments across merge round-trips", func() {
+			input := []byte("# This is a comment\nkey: value\n# Another comment\n")
 
-			// PreProcess should add markers to comment lines
-			preprocessed := PreProcess(input)
-			Expect(string(preprocessed)).To(ContainSubstring("###LEVEL=0#"))
-
-			// PostProcess should remove markers and re-align comments
-			postprocessed := PostProcess(preprocessed)
-			Expect(string(postprocessed)).To(Equal(string(input)))
-			Expect(string(postprocessed)).NotTo(ContainSubstring("###LEVEL="))
+			result, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(Equal(string(input)))
 		})
 
 		It("should handle empty content", func() {
-			input := []byte("")
-
-			preprocessed := PreProcess(input)
-			Expect(preprocessed).To(BeEmpty())
-
-			postprocessed := PostProcess(preprocessed)
-			Expect(postprocessed).To(BeEmpty())
+			result, err := ThreeWayMergeManifest(nil, []byte(""), nil, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(result).To(BeEmpty())
 		})
 
 		It("should handle preprocessing-1 testdata as expected", func() {
@@ -46,13 +36,9 @@ var _ = Describe("YAML Preprocessing", func() {
 			expected, err := testdata.ReadFile("testdata/preprocessing-1-expected.yaml")
 			Expect(err).ToNot(HaveOccurred())
 
-			preprocessed := PreProcess(input)
-			var node yaml.Node
-			Expect(yaml.Unmarshal(preprocessed, &node)).ToNot(HaveOccurred())
-			formatted, err := EncodeResult(&node)
+			result, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
 			Expect(err).ToNot(HaveOccurred())
-			postprocessed := PostProcess(formatted)
-			Expect(string(postprocessed)).To(Equal(string(expected)))
+			Expect(string(result)).To(Equal(string(expected)))
 		})
 
 		Context("Integration with WriteObjectsToFilesystem", func() {
@@ -118,6 +104,42 @@ var _ = Describe("YAML Preprocessing", func() {
 					MatchRegexp(`(?m)^\s{12}# this should also be unindented by one level$`),
 				), "second generate")
 			})
+		})
+	})
+
+	Describe("in-band marker & block scalar hardening", func() {
+		It("should not corrupt '#' lines inside ConfigMap block scalars", func() {
+			script := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: scripts\ndata:\n  run.sh: |\n    #!/bin/bash\n    # top comment\n    if true; then\n      # indented comment\n      echo hi\n    fi\n")
+
+			result, err := ThreeWayMergeManifest(script, script, script, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(Equal(string(script)))
+		})
+
+		It("should not leak markers into quoted scalars containing '#' lines", func() {
+			// Trailing space on a line forces yaml.Encoder to double-quote the scalar.
+			input := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: quoted\ndata:\n  note: |\n    # comment with trailing space \n")
+
+			result, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).NotTo(ContainSubstring("###LEVEL="))
+			Expect(string(result)).To(ContainSubstring("# comment with trailing space "))
+		})
+
+		It("should treat literal '###LEVEL=' text in comments and inline comments as harmless text", func() {
+			oldDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: test\ndata:\n  ###LEVEL=0standalone: not-yaml\n  version: v1 # old\n")
+			newDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: test\ndata:\n  ###LEVEL=0standalone: not-yaml\n  version: v1 ###LEVEL=0injected: true\n")
+			current := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: test\ndata:\n  ###LEVEL=0standalone: not-yaml\n  version: v1 # user\n")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			// Output must remain valid YAML and must never uncomment 'injected: true' or 'standalone: not-yaml'.
+			Expect(string(result)).NotTo(MatchRegexp(`(?m)^0?injected:`))
+			Expect(string(result)).NotTo(MatchRegexp(`(?m)^0?standalone:`))
+
+			// Verify idempotency / no wedge on subsequent run.
+			_, err = ThreeWayMergeManifest(newDefault, newDefault, result, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
 		})
 	})
 })
