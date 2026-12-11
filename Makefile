@@ -88,6 +88,7 @@ check: $(GOIMPORTS) $(GOLANGCI_LINT) $(YQ)
 	@REPO_ROOT=$(REPO_ROOT) bash $(GARDENER_HACK_DIR)/check.sh --golangci-lint-config=./.golangci.yaml ./cmd/... ./pkg/... ./hack/tools/...
 	@GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) hack/skaffold-deps.sh check
 	@hack/check-component-yaml.sh
+	@bash hack/test-glk-image-pin.sh
 
 .PHONY: update-skaffold-deps
 update-skaffold-deps:

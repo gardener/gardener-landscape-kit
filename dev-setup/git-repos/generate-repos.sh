@@ -64,6 +64,9 @@ generate_base() {
 
   cp "$SCRIPT_DIR/components.yaml" "${GLK_BASE_REPO_PATH}/components.yaml"
   sed -i "s|<DEV-VERSION>|$glk_dev_image_version|g" "${GLK_BASE_REPO_PATH}/components.yaml"
+  local glk_dev_image_digest
+  glk_dev_image_digest=$(docker buildx imagetools inspect "$glk_dev_image" --format '{{json .Manifest}}' | jq -er '.digest')
+  image_ref="${glk_dev_image}@${glk_dev_image_digest}" yq -i '(.components[] | select(.name == "github.com/gardener/gardener-landscape-kit") | .resources."gardener-landscape-kit".ociImage.ref) = strenv(image_ref)' "${GLK_BASE_REPO_PATH}/components.yaml"
 
   glk generate base -c "${GLK_CONFIG_PATH}" "${GLK_BASE_REPO_PATH}"
 

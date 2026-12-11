@@ -15,7 +15,7 @@ on:
         required: true
         type: string
       components-file:
-        description: 'Path to components.yaml file (used when version is not set)'
+        description: 'Path to components.yaml containing a digest-pinned GLK OCI image reference (used when image-tag is not set)'
         required: false
         type: string
       commit-message:
@@ -29,7 +29,7 @@ on:
         type: string
         default: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit
       image-tag:
-        description: 'GLK version to use. Takes precedence over components-file when set.'
+        description: 'Digest-pinned GLK version (tag@sha256:digest). Takes precedence over components-file when set.'
         required: false
         type: string
       pre-generate-commands:

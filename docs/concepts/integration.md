@@ -136,6 +136,24 @@ Both options expose the same action and workflow.
 > the base repository's credentials in this privileged event context. Use `pull_request` instead and set `fork-mode: true`
 > when calling the reusable workflow for fork PRs, so it checks for generated changes without pushing them.
 
+The GLK executable must be pinned by image digest. With `components-file`, the GLK entry must contain
+the digest-pinned image reference under `resources.gardener-landscape-kit.ociImage.ref`, with a tag matching its component version:
+
+```yaml
+components:
+- name: github.com/gardener/gardener-landscape-kit
+  sourceRepository: https://github.com/gardener/gardener-landscape-kit
+  version: vX.Y.Z
+  resources:
+    gardener-landscape-kit:
+      ociImage:
+        ref: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit:vX.Y.Z@sha256:<64-hex-digest>
+```
+
+GLK's release workflow pins the published image index by digest in the OCM component descriptor, so `resolve ocm` populates `resources.gardener-landscape-kit.ociImage.ref` automatically.
+For non-OCM setups (`resolve plain`), pass `image-tag: vX.Y.Z@sha256:<64-hex-digest>` directly (takes precedence over `components-file`) or maintain `ociImage.ref` manually.
+Unpinned tags are rejected, and the image repository is always controlled by `image-base` (defaulting to the public Gardener registry) rather than `components-file`.
+
 #### Reusable Workflow: `workflows/glk.yaml`
 
 This workflow can be called from another workflow to execute GLK commands in a pull request context. It:
@@ -173,7 +191,7 @@ jobs:
 
 #### Composite Action: `actions/glk/action.yaml`
 
-This composite action runs GLK commands using the container image version specified in `components.yaml`. Use it directly from a step.
+This composite action runs GLK commands using the digest-pinned container image reference specified in `components.yaml`. Use it directly from a step.
 
 The runner needs Bash and Docker, plus Mike Farah's yq v4 when resolving the version from `components.yaml`. GitHub-hosted Ubuntu runners and the GLK Forgejo job image include yq.
 
