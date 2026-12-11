@@ -76,7 +76,6 @@ jobs:
     runs-on: ${{ inputs.runs-on }}
     permissions:
       contents: write
-      pull-requests: write
 
     steps:
     - name: Checkout PR branch
@@ -84,6 +83,7 @@ jobs:
       with:
         submodules: 'true'
         token: ${{ secrets.GITHUB_TOKEN }}
+        persist-credentials: false
         ref: ${{ github.event.pull_request.head.sha || github.ref }}
         repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
 
@@ -116,13 +116,17 @@ jobs:
       env:
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
         HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
+        set -euo pipefail
         git add .
         if git diff --cached --quiet; then
           echo "No changes to commit"
         else
           git commit -m "$COMMIT_MESSAGE"
-          git push origin "HEAD:$HEAD_REF"
+          auth_header=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')
+          echo "::add-mask::$auth_header"
+          git -c "http.${GITHUB_SERVER_URL%/}/.extraheader=AUTHORIZATION: basic $auth_header" push origin "HEAD:$HEAD_REF"
         fi
 
     - name: Check for diff (fork mode)
