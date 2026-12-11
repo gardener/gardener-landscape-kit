@@ -10,16 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"net/url"
 	"slices"
 	"strings"
 
 	"github.com/go-logr/logr"
 	"github.com/oras-project/oras-go/v3/registry/remote/auth"
-	"github.com/oras-project/oras-go/v3/registry/remote/credentials"
-	"github.com/oras-project/oras-go/v3/registry/remote/retry"
-	"k8s.io/component-base/version"
 	descriptorruntime "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	descriptorv2 "ocm.software/open-component-model/bindings/go/descriptor/v2"
 	"ocm.software/open-component-model/bindings/go/oci"
@@ -228,24 +224,5 @@ func ResourceToBlobKey(res descriptorruntime.Resource) NameVersionType {
 		Name:    res.Name,
 		Version: res.Version,
 		Type:    res.Type,
-	}
-}
-
-// CreateAuthClient creates an authenticated client for accessing OCI repositories.
-func CreateAuthClient(address, username, password string) *auth.Client {
-	url, err := ocmruntime.ParseURLAndAllowNoScheme(address)
-	if err != nil {
-		panic(fmt.Sprintf("invalid address %q: %v", address, err))
-	}
-	return &auth.Client{
-		Client: retry.DefaultClient,
-		Header: http.Header{
-			"User-Agent": []string{userAgentPrefix + version.Get().GitVersion},
-		},
-		Cache: auth.NewCache(),
-		CredentialFunc: credentials.StaticCredentialFunc(url.Host, credentials.Credential{
-			Username: username,
-			Password: password,
-		}),
 	}
 }

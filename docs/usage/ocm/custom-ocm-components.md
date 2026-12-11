@@ -50,7 +50,7 @@ gcloud auth login
 glk resolve ocm -c landscapekitconfiguration.yaml --target-dir /path/to/landscape-or-base-repo
 ```
 
-Existing `credHelpers` entries are used as configured, including custom helpers such as `gcloud-fallback`. The corresponding `docker-credential-gcloud-fallback` executable must be on `PATH`.
+Existing `credHelpers` entries are used as configured. The corresponding executable must be on `PATH`.
 
 #### Other registries and CI
 
