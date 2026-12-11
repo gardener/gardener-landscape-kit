@@ -135,4 +135,40 @@ var _ = Describe("Three-way merge regressions", func() {
 		Expect(err).NotTo(HaveOccurred())
 		Expect(string(result)).To(Equal(header + "# Attention - new default: (complex node changed)\ndata:\n  value: user\n"))
 	})
+
+	It("annotates conflicting multiline scalar values via head comment instead of line comment", func() {
+		oldDefault := []byte(header + "data:\n  script: |\n    line1\n    line2\n")
+		newDefault := []byte(header + "data:\n  script: |\n    line1\n    new-line2\n")
+		current := []byte(header + "data:\n  script: |\n    line1\n    user-line2\n")
+
+		result, err := meta.ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeHint)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(result)).To(Equal(header + "data:\n  # Attention - new default: (multiline value changed)\n  script: |\n    line1\n    user-line2\n"))
+
+		// Subsequent run must be idempotent.
+		repeated, err := meta.ThreeWayMergeManifest(newDefault, newDefault, result, configv1alpha1.MergeModeHint)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(repeated).To(Equal(result))
+	})
+
+	It("detects changes between distinct YAML aliases", func() {
+		oldDefault := []byte("anchors:\n  a: &a valA\n  b: &b valB\nref: *a\n")
+		newDefault := []byte("anchors:\n  a: &a valA\n  b: &b valB\nref: *b\n")
+		current := []byte("anchors:\n  a: &a valA\n  b: &b valB\nref: *a\n")
+
+		result, err := meta.ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(string(result)).To(ContainSubstring("ref: *b"))
+	})
+
+	It("compares mappings in set-merged sequences without comment or key-order sensitivity", func() {
+		oldDefault := []byte(header + "items:\n- a: 1\n  b: 2\n")
+		newDefault := []byte(header + "items:\n- a: 1\n  b: 2\n- a: 3\n  b: 4\n")
+		current := []byte(header + "items:\n- b: 2\n  # user comment\n  a: 1\n- a: 9\n  b: 9\n")
+
+		result, err := meta.ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+		Expect(err).NotTo(HaveOccurred())
+		// Existing item {a:1, b:2} should not be duplicated despite key reorder & comment.
+		Expect(string(result)).To(Equal(header + "items:\n- b: 2\n  # user comment\n  a: 1\n- a: 9\n  b: 9\n- a: 3\n  b: 4\n"))
+	})
 })
