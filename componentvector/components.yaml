@@ -22,16 +22,6 @@ components:
 - name: github.com/gardener/gardener
   sourceRepository: https://github.com/gardener/gardener
   version: v1.156.0
-  # Istio release images are only supported on Docker Hub going forward:
-  # https://istio.io/latest/blog/2026/retirement-of-gcp/
-  # Override repositories only, retaining the versions selected by Gardener.
-  # TODO(LucaBernstein): Remove this override once the supported Gardener versions (v1.156+) use Docker Hub by default.
-  imageVectorOverwrite:
-    images:
-    - name: istio-istiod
-      repository: docker.io/istio/pilot
-    - name: istio-proxy
-      repository: docker.io/istio/proxyv2
 - name: github.com/gardener/gardener-extension-networking-calico
   sourceRepository: https://github.com/gardener/gardener-extension-networking-calico
   version: v1.62.0

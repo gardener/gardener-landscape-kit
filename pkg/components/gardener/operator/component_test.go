@@ -7,7 +7,6 @@ package operator_test
 import (
 	"os"
 
-	gardenerimagevector "github.com/gardener/gardener/imagevector"
 	"github.com/gardener/gardener/pkg/utils/imagevector"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
@@ -139,24 +138,6 @@ var _ = Describe("Component Generation", func() {
 			content, err = fs.ReadFile("/repo/landscapeDir/components/gardener/operator/kustomization.yaml")
 			Expect(err).ToNot(HaveOccurred())
 			Expect(string(content)).To(ContainSubstring(`- "../../../../baseDir/components/gardener/operator"`))
-		})
-
-		// TODO(LucaBernstein): Remove this test together with the Istio repository overrides in componentvector/components.yaml once the supported Gardener versions use Docker Hub by default.
-		It("should use Docker Hub for Istio while retaining Gardener's image tags", func() {
-			vector := generateImageVectorOverwrite()
-			Expect(vector).To(HaveLen(2))
-			merged := imagevector.MergeImageVectors(gardenerimagevector.Containers(), vector)
-			for name, repository := range map[string]string{
-				"istio-istiod": "docker.io/istio/pilot",
-				"istio-proxy":  "docker.io/istio/proxyv2",
-			} {
-				original, err := gardenerimagevector.Containers().FindImage(name)
-				Expect(err).NotTo(HaveOccurred())
-				image, err := merged.FindImage(name)
-				Expect(err).NotTo(HaveOccurred())
-				Expect(image.Repository).To(HaveValue(Equal(repository)))
-				Expect(image.Tag).To(Equal(original.Tag))
-			}
 		})
 
 		It("should preserve custom Istio image mappings", func() {

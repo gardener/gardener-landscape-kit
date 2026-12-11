@@ -42,8 +42,4 @@ spec:
       images:
       - name: component1
         ref: test.repo/path/component1:v1.2.3
-      - name: istio-istiod
-        repository: docker.io/istio/pilot
-      - name: istio-proxy
-        repository: docker.io/istio/proxyv2
     replicaCount: 2
