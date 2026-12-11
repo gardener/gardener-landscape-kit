@@ -75,5 +75,14 @@ var _ = Describe("ReferenceDigests", func() {
 		rd.Add(parentWith(digest))
 		rd.Add(child)
 		Expect(rd.Verify("example.com/parent:v1.0.0", true)).To(Succeed())
+		Expect(rd.Statistics()).To(Equal(DigestStatistics{Components: 1, References: 1, ReferencesWithDigest: 1}))
+	})
+
+	It("should count components and references without digest", func() {
+		rd := NewReferenceDigests()
+		rd.Add(parentWith(descriptorruntime.Digest{}))
+		rd.Add(child)
+		Expect(rd.Verify("example.com/parent:v1.0.0", false)).To(Succeed())
+		Expect(rd.Statistics()).To(Equal(DigestStatistics{Components: 1, ComponentsWithoutDigest: 1, References: 1}))
 	})
 })
