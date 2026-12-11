@@ -14,6 +14,7 @@ import (
 	"github.com/go-logr/logr"
 
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
+	"github.com/gardener/gardener-landscape-kit/pkg/migration"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
@@ -40,6 +41,7 @@ type registry struct {
 	currentComponentVector componentvector.Interface
 	nextComponentVector    componentvector.Interface
 	components             *orderedmap.OrderedMap[string, components.Interface]
+	migrationRunner        *migration.Runner
 }
 
 // RegisterComponent registers a component in the registry.
@@ -50,8 +52,17 @@ func (r *registry) RegisterComponent(log logr.Logger, component components.Inter
 
 // GenerateBase generates the base component.
 func (r *registry) GenerateBase(opts components.Options) error {
+	prepared, err := r.migrationRunner.Prepare(opts)
+	if err != nil {
+		return fmt.Errorf("failed to prepare migrations: %w", err)
+	}
+
 	for _, component := range r.components.AllFromFront() {
+		name := component.GetComponentMetadata().Name
 		if err := component.GenerateBase(r.context, opts); err != nil {
+			return err
+		}
+		if err := prepared.RunMigrateBase(name, r.context, opts); err != nil {
 			return err
 		}
 	}
@@ -61,8 +72,17 @@ func (r *registry) GenerateBase(opts components.Options) error {
 
 // GenerateLandscape generates the landscape component.
 func (r *registry) GenerateLandscape(opts components.LandscapeOptions) error {
+	prepared, err := r.migrationRunner.Prepare(opts)
+	if err != nil {
+		return fmt.Errorf("failed to prepare migrations: %w", err)
+	}
+
 	for _, component := range r.components.AllFromFront() {
+		name := component.GetComponentMetadata().Name
 		if err := component.GenerateLandscape(r.context, opts); err != nil {
+			return err
+		}
+		if err := prepared.RunMigrateLandscape(name, r.context, opts); err != nil {
 			return err
 		}
 	}
@@ -133,11 +153,16 @@ func (r *registry) renderCustomComponents(ocmComponentName, componentDir string,
 }
 
 // New creates a new component registry.
-func New(current, next componentvector.Interface) Interface {
+func New(current, next componentvector.Interface, registrations []migration.Registration) (Interface, error) {
+	runner, err := migration.NewRunner(registrations)
+	if err != nil {
+		return nil, err
+	}
 	return &registry{
 		context:                components.NewContext(),
 		currentComponentVector: current,
 		nextComponentVector:    next,
 		components:             orderedmap.NewOrderedMap[string, components.Interface](),
-	}
+		migrationRunner:        runner,
+	}, nil
 }

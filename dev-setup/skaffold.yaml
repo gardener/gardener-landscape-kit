@@ -45,6 +45,7 @@ build:
             - pkg/components/gardener/virtual-garden-access
             - pkg/components/github
             - pkg/components/virtual-garden/garden-config
+            - pkg/migration
             - pkg/ocm
             - pkg/ocm/components
             - pkg/ocm/components/helpers

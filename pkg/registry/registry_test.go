@@ -18,6 +18,7 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd"
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
+	"github.com/gardener/gardener-landscape-kit/pkg/migration"
 	. "github.com/gardener/gardener-landscape-kit/pkg/registry"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 )
@@ -33,7 +34,7 @@ var _ = Describe("Registry", func() {
 	)
 
 	BeforeEach(func() {
-		reg = New(nil, nil)
+		reg = newReg(nil, nil, nil)
 		log = logr.Discard()
 
 		config = &v1alpha1.LandscapeKitConfiguration{
@@ -105,7 +106,7 @@ var _ = Describe("Registry", func() {
 			nextCV, err := componentvector.NewWithOverride(nextYAML)
 			Expect(err).NotTo(HaveOccurred())
 
-			regWithVectors := New(currentCV, nextCV)
+			regWithVectors := newReg(currentCV, nextCV, nil)
 
 			var receivedCtx components.Context
 			comp := &mockComponent{
@@ -595,4 +596,12 @@ func (m *mockComponent) GenerateLandscape(ctx components.Context, opts component
 		return m.generateLandscapeFunc(opts)
 	}
 	return nil
+}
+
+func newReg(current, next componentvector.Interface, registrations []migration.Registration) Interface {
+	GinkgoHelper()
+	reg, err := New(current, next, registrations)
+	Expect(err).NotTo(HaveOccurred())
+	Expect(reg).NotTo(BeNil())
+	return reg
 }
