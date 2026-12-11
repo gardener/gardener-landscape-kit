@@ -1,21 +1,26 @@
 name: Flux Distroless Rebuild
 
-# Rebuilds the four Flux controllers on a distroless/minimal base whenever the upstream refs change
-# (hack/flux/components-flux-upstream.yaml updated by make generate) or on manual dispatch.
-# Build and push use the shared gardener/cc-utils oci-ocm.yaml@v1 workflow, same as build.yaml.
+# Rebuilds the four Flux controllers on a distroless/minimal base whenever the upstream refs or Dockerfile change,
+# or on manual dispatch. PRs test rebuilt images in the existing e2e suite.
+# Build and push on main use the shared gardener/cc-utils oci-ocm.yaml@v1 workflow, same as build.yaml.
 
 on:
   push:
     branches:
       - main
     paths:
+      - hack/flux/Dockerfile
       - hack/flux/components-flux-upstream.yaml
+      - .github/workflows/flux-distroless-rebuild.yaml
   workflow_dispatch:
     inputs:
       reason:
         description: 'Reason for manual trigger (e.g. distroless base digest refresh)'
         type: string
         required: false
+
+permissions:
+  contents: read
 
 jobs:
   prepare:
@@ -40,7 +45,7 @@ jobs:
           UPSTREAM="hack/flux/components-flux-upstream.yaml"
           SHORT_SHA="$(git rev-parse --short HEAD)"
 
-          # Emit one JSON object per controller, carrying all fields oci-ocm.yaml@v1 needs.
+          # Emit one JSON object per controller, carrying all fields oci-ocm.yaml needs.
           # kustomize-controller uses the --target kustomize stage (Alpine + tini + git + gpg + ssh).
           # The three remaining controllers use --target static (distroless/static, no shell deps).
           matrix_items="[]"
