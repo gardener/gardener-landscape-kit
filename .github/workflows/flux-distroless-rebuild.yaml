@@ -66,7 +66,7 @@ jobs:
       fail-fast: false
       matrix:
         include: ${{ fromJson(needs.prepare.outputs.matrix) }}
-    uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
+    uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
     secrets: inherit
     permissions:
       contents: read

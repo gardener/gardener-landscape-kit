@@ -25,7 +25,7 @@ jobs:
       # The federation service must authorize this workflow to use the GitHub App.
       - name: Authenticate with GitHub App
         id: github-auth
-        uses: gardener/cc-utils/.github/actions/github-auth@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
+        uses: gardener/cc-utils/.github/actions/github-auth@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
         with:
           token-server: ${{ vars.FEDERATED_GITHUB_ACCESS_TOKEN_SERVER }}
           repositories: ${{ github.event.repository.name }}
@@ -39,7 +39,7 @@ jobs:
           token: ${{ steps.github-auth.outputs.token }}
 
       - name: Set up git identity
-        uses: gardener/cc-utils/.github/actions/setup-git-identity@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
+        uses: gardener/cc-utils/.github/actions/setup-git-identity@0839418bcbba5352b752e6486c87a5f0c707cefd # 1.2888.0
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
