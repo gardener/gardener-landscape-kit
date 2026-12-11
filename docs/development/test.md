@@ -1,5 +1,16 @@
 # Tests
 
+## Flux Controller Images in E2E Tests
+
+When a PR changes `hack/flux/Dockerfile` or `hack/flux/components-flux-upstream.yaml`, the Prow e2e setup rebuilds all
+four Flux controller images and pushes them to the local test registry. Image overrides in the test base repository's
+`components.yaml` ensure both the initial deployment and subsequent landscape regeneration use these images.
+The setup waits for all four controller deployments to become ready. The existing Kind tests then exercise reconciliation
+with the rebuilt controllers on the test host's architecture.
+
+To enable this locally, run `BUILD_FLUX_IMAGES_LOCAL=true make e2e-prepare` after `make kind-up`.
+Without this flag or changed Flux build inputs in Prow, the tests use the published images from the component vector.
+
 ## OCM Components Test
 
 The package `pkg/ocm/components` includes a set of tests to ensure the proper extraction of image vectors from component descriptors.
