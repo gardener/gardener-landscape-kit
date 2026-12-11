@@ -286,4 +286,67 @@ data:
 			Expect(string(result)).NotTo(ContainSubstring(GLKDefaultPrefix))
 		})
 	})
+
+	Describe("#ThreeWayMergeManifest - YAML stream hardening", func() {
+		It("should parse manifests hidden behind '--- ' (trailing whitespace) inside a comment section", func() {
+			oldDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\ndata:\n  version: v1\n")
+			newDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\ndata:\n  version: v2\n")
+			// Trailing space after '---' previously bypassed bytes.Split("\n---\n") and hid the manifest in a comment section.
+			current := []byte("# header comment\n--- \napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: app\ndata:\n  version: v1\n")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeHint)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(ContainSubstring("# header comment"))
+			Expect(string(result)).To(ContainSubstring("version: v2"))
+		})
+
+		It("should split documents on tabs, inline comments, CRLF, and '...' end markers", func() {
+			oldDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\ndata:\n  k: old1\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: second\ndata:\n  k: old2\n")
+			newDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\ndata:\n  k: new1\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: second\ndata:\n  k: new2\n")
+			current := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\ndata:\n  k: old1\r\n...\r\n--- # second doc\t\r\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: second\ndata:\n  k: old2\r\n")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(ContainSubstring("k: new1"))
+			Expect(string(result)).To(ContainSubstring("k: new2"))
+		})
+
+		It("should not split on '---' inside a block scalar", func() {
+			doc := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: docs\ndata:\n  readme.md: |\n    # Title\n    ---\n    body\n")
+			result, err := ThreeWayMergeManifest(doc, doc, doc, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(Equal(string(doc)))
+		})
+
+		It("should reject invalid YAML in subsequent documents of a stream", func() {
+			input := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: ok\n--- \nbad: yaml: :\n")
+			_, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("parsing newDefault file for manifest diff failed"))
+		})
+
+		It("should reject duplicate mapping keys", func() {
+			dup := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: dup\ndata:\n  a: 1\n  a: 2\n")
+			_, err := ThreeWayMergeManifest(nil, dup, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).To(HaveOccurred())
+			Expect(err.Error()).To(ContainSubstring("parsing newDefault file for manifest diff failed"))
+		})
+
+		It("should preserve duplicate comment-only sections without silently overwriting", func() {
+			input := []byte("---\n# divider\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: cm\n---\n# divider\n")
+			result, err := ThreeWayMergeManifest(input, input, input, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(strings.Count(string(result), "# divider")).To(Equal(2))
+		})
+
+		It("should drop a document removed from newDefault instead of emitting an empty mapping", func() {
+			oldDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: keep\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: remove-me\n")
+			newDefault := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: keep\n")
+			current := []byte("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: keep\n---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: remove-me\ndata:\n  custom: val\n")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(Equal("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: keep\n"))
+		})
+	})
 })
