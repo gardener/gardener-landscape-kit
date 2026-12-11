@@ -55,11 +55,19 @@ func (d *ReferenceDigests) Add(descriptor *descriptorruntime.Descriptor) {
 
 // Verify checks every recorded descriptor against all digests its parents expect.
 // Call it after all descriptors were added, as a component may be referenced by several parents.
-func (d *ReferenceDigests) Verify() error {
+// If require is set, every component except root must be referenced with a digest by at least one parent.
+func (d *ReferenceDigests) Verify(root ComponentReference, require bool) error {
 	d.lock.Lock()
 	defer d.lock.Unlock()
 
 	var errs []error
+	if require {
+		for cref := range d.descriptors {
+			if cref != root && len(d.expected[cref]) == 0 {
+				errs = append(errs, fmt.Errorf("component %s is not referenced with a digest by any parent", cref))
+			}
+		}
+	}
 	for cref, digests := range d.expected {
 		descriptor, ok := d.descriptors[cref]
 		if !ok {

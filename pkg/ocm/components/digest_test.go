@@ -45,7 +45,7 @@ var _ = Describe("ReferenceDigests", func() {
 		rd := NewReferenceDigests()
 		rd.Add(parentWith(digest))
 		rd.Add(child)
-		Expect(rd.Verify()).To(Succeed())
+		Expect(rd.Verify("", false)).To(Succeed())
 	})
 
 	It("should reject a tampered child", func() {
@@ -53,7 +53,7 @@ var _ = Describe("ReferenceDigests", func() {
 		rd.Add(parentWith(digest))
 		child.Component.Provider.Name = "attacker"
 		rd.Add(child)
-		Expect(rd.Verify()).To(MatchError(ContainSubstring("does not match the digest expected by example.com/parent:v1.0.0")))
+		Expect(rd.Verify("", false)).To(MatchError(ContainSubstring("does not match the digest expected by example.com/parent:v1.0.0")))
 	})
 
 	It("should skip references without digest", func() {
@@ -62,6 +62,18 @@ var _ = Describe("ReferenceDigests", func() {
 		rd.Add(parentWith(*descriptorruntime.NewExcludeFromSignatureDigest()))
 		child.Component.Provider.Name = "attacker"
 		rd.Add(child)
-		Expect(rd.Verify()).To(Succeed())
+		Expect(rd.Verify("", false)).To(Succeed())
+	})
+
+	It("should require digests for all components except root", func() {
+		rd := NewReferenceDigests()
+		rd.Add(parentWith(descriptorruntime.Digest{}))
+		rd.Add(child)
+		Expect(rd.Verify("example.com/parent:v1.0.0", true)).To(MatchError(ContainSubstring("component example.com/child:v1.0.0 is not referenced with a digest")))
+
+		rd = NewReferenceDigests()
+		rd.Add(parentWith(digest))
+		rd.Add(child)
+		Expect(rd.Verify("example.com/parent:v1.0.0", true)).To(Succeed())
 	})
 })
