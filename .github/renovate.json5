@@ -164,7 +164,6 @@ The following dependencies have been updated:\n\
         "k8s.io/client-go",
         "k8s.io/component-base",
         "k8s.io/utils",
-        "oras.land/oras-go/v2",
         "sigs.k8s.io/controller-runtime",
         "sigs.k8s.io/yaml",
         "cel.dev/expr",

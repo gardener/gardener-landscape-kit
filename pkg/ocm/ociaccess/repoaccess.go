@@ -10,24 +10,21 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"net/http"
 	"net/url"
-	"os"
 	"slices"
 	"strings"
 
 	"github.com/go-logr/logr"
-	"k8s.io/component-base/version"
+	"github.com/oras-project/oras-go/v3/registry/remote/auth"
 	descriptorruntime "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	descriptorv2 "ocm.software/open-component-model/bindings/go/descriptor/v2"
 	"ocm.software/open-component-model/bindings/go/oci"
 	urlresolver "ocm.software/open-component-model/bindings/go/oci/resolver/url"
 	ocmoci "ocm.software/open-component-model/bindings/go/oci/spec/access"
 	ocmruntime "ocm.software/open-component-model/bindings/go/runtime"
-	"oras.land/oras-go/v2/registry/remote/auth"
-	"oras.land/oras-go/v2/registry/remote/retry"
 )
 
+// TODO(LucaBernstein): Remove the legacy credential env vars after three GLK minor versions (v0.13).
 const (
 	// OCIRegUsernameEnvKey is the environment variable for the OCI registry username.
 	OCIRegUsernameEnvKey = "GLK_OCI_REG_USERNAME"
@@ -57,6 +54,15 @@ type RepoAccess struct {
 // NewRepoAccess creates a new RepoAccess instance for accessing an OCI repository.
 // The repositoryURL must use the scheme oci://.
 func NewRepoAccess(repositoryURL string) (*RepoAccess, error) {
+	client, err := NewAuthClient(logr.FromSlogHandler(slog.Default().Handler()))
+	if err != nil {
+		return nil, err
+	}
+	return NewRepoAccessWithClient(repositoryURL, client)
+}
+
+// NewRepoAccessWithClient creates repository access using a shared authentication client.
+func NewRepoAccessWithClient(repositoryURL string, client *auth.Client) (*RepoAccess, error) {
 	parts := strings.SplitN(repositoryURL, "://", 2)
 	if len(parts) != 2 || parts[0] != "oci" {
 		return nil, fmt.Errorf("invalid repository URL %q, expected format oci://<repository>", repositoryURL)
@@ -66,9 +72,7 @@ func NewRepoAccess(repositoryURL string) (*RepoAccess, error) {
 		return nil, fmt.Errorf("failed to create URL resolver: %w", err)
 	}
 
-	user := os.Getenv(OCIRegUsernameEnvKey)
-	password := os.Getenv(OCIRegPasswordEnvKey)
-	resolver.SetClient(CreateAuthClient(repositoryURL, user, password))
+	resolver.SetClient(client)
 
 	logOutput := &bytes.Buffer{}
 	logger := slog.New(slog.NewTextHandler(logOutput, &slog.HandlerOptions{Level: slog.LevelInfo}))
@@ -220,23 +224,5 @@ func ResourceToBlobKey(res descriptorruntime.Resource) NameVersionType {
 		Name:    res.Name,
 		Version: res.Version,
 		Type:    res.Type,
-	}
-}
-
-// CreateAuthClient creates an authenticated client for accessing OCI repositories.
-func CreateAuthClient(address, username, password string) *auth.Client {
-	url, err := ocmruntime.ParseURLAndAllowNoScheme(address)
-	if err != nil {
-		panic(fmt.Sprintf("invalid address %q: %v", address, err))
-	}
-	return &auth.Client{
-		Client: retry.DefaultClient,
-		Header: http.Header{
-			"User-Agent": []string{userAgentPrefix + version.Get().GitVersion},
-		},
-		Credential: auth.StaticCredential(url.Host, auth.Credential{
-			Username: username,
-			Password: password,
-		}),
 	}
 }

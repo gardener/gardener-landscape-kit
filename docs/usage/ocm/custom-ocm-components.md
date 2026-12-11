@@ -23,27 +23,51 @@ GLK needs two steps to extract and use the information from the OCM component de
 
 ### OCI Registry Authentication
 
-To access private OCI registries, GLK reads credentials from two environment variables:
+GLK uses Docker credentials for private OCI registries. It reads `$DOCKER_CONFIG/config.json` when `DOCKER_CONFIG` is set, otherwise `~/.docker/config.json`.
+
+Credentials are selected separately for each registry host:
+
+1. A registry-specific `credHelpers` entry, invoking `docker-credential-<helper>` from `PATH`.
+2. The global `credsStore` helper.
+3. Credentials stored in `auths` (for example, by `docker login`).
+
+When no authentication is configured, GLK also supports Docker's platform-default native credential store, if installed. No Docker daemon is needed.
+
+If a helper fails, GLK logs a warning and tries the legacy environment variables or anonymous access. Public registries can therefore still work without credentials; private registries require valid credentials and permissions.
+
+#### Example: Google Artifact Registry / GCR
+
+Configure the helper once for the registry hosts you use:
+
+```bash
+gcloud auth configure-docker europe-docker.pkg.dev,europe-west4-docker.pkg.dev
+```
+
+Then authenticate and resolve without exporting registry credentials:
+
+```bash
+gcloud auth login
+glk resolve ocm -c landscapekitconfiguration.yaml --target-dir /path/to/landscape-or-base-repo
+```
+
+Existing `credHelpers` entries are used as configured. The corresponding executable must be on `PATH`.
+
+#### Other registries and CI
+
+Use `docker login <registry-host>` or configure a credential helper for each host. To use a separate configuration directory, set `DOCKER_CONFIG` to that directory (not to the JSON file).
+
+When running GLK in a container, make the configuration and any required helper executables and their credentials available inside the container.
+
+#### Legacy environment variables (deprecated)
+
+For backward compatibility, GLK still accepts:
 
 | Variable               | Description                |
 |------------------------|----------------------------|
 | `GLK_OCI_REG_USERNAME` | Registry username          |
 | `GLK_OCI_REG_PASSWORD` | Registry password or token |
 
-Both variables must be set to access private registries. Without them, only anonymous access is attempted.
-
-#### Example: Google Artifact Registry / GCR
-
-```bash
-# Authenticate with gcloud and export credentials for GLK
-gcloud auth login
-eval "$(echo "europe-docker.pkg.dev" | docker-credential-gcloud get | jq -r '"export GLK_OCI_REG_USERNAME=\(.Username)\nexport GLK_OCI_REG_PASSWORD=\(.Secret)"')"
-```
-
-> [!NOTE]
-> Replace `europe-docker.pkg.dev` with your registry host if it differs.
-
-After exporting the variables, run `glk resolve ocm` as usual.
+Both variables must be non-empty. They are used only when Docker credential lookup returns no credentials or fails, and still provide one credential pair for all configured registries. GLK logs a deprecation warning when this fallback is used. Removal is planned after three GLK minor versions (v0.13).
 
 ### Example
 
