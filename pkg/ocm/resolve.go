@@ -16,6 +16,7 @@ import (
 	"github.com/gardener/gardener/pkg/utils/imagevector"
 	"github.com/go-logr/logr"
 	"k8s.io/apimachinery/pkg/util/sets"
+	"ocm.software/open-component-model/bindings/go/descriptor/normalisation/algorithms"
 	"ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	"sigs.k8s.io/yaml"
 
@@ -27,34 +28,38 @@ import (
 )
 
 type ocmComponentsResolver struct {
-	log          logr.Logger
-	cfg          *configv1alpha1.LandscapeKitConfiguration
-	landscapeDir string
-	outputDir    string
-	debug        bool
-	workers      int
-	components   *components.Components
-	repos        []*ociaccess.RepoAccess
+	log            logr.Logger
+	cfg            *configv1alpha1.LandscapeKitConfiguration
+	landscapeDir   string
+	outputDir      string
+	debug          bool
+	requireDigests bool
+	workers        int
+	components     *components.Components
+	digests        *components.ReferenceDigests
+	repos          []*ociaccess.RepoAccess
 }
 
 // ResolveOCMComponents resolves OCM components starting from a root component, processes their dependencies,
 // and writes component descriptors and image vectors to the specified output directory.
 func ResolveOCMComponents(log logr.Logger, cfg *configv1alpha1.LandscapeKitConfiguration, landscapeDir, outputDir string,
-	workers int, debug bool) error {
+	workers int, debug, requireDigests bool) error {
 	repos, err := createRepoAccesses(log, cfg.OCM)
 	if err != nil {
 		return err
 	}
 
 	resolver := &ocmComponentsResolver{
-		log:          log,
-		cfg:          cfg,
-		landscapeDir: landscapeDir,
-		outputDir:    outputDir,
-		debug:        debug,
-		workers:      workers,
-		components:   components.NewComponents(),
-		repos:        repos,
+		log:            log,
+		cfg:            cfg,
+		landscapeDir:   landscapeDir,
+		outputDir:      outputDir,
+		debug:          debug,
+		requireDigests: requireDigests,
+		workers:        workers,
+		components:     components.NewComponents(),
+		digests:        components.NewReferenceDigests(),
+		repos:          repos,
 	}
 
 	ctx := context.Background()
@@ -109,6 +114,7 @@ func (r *ocmComponentsResolver) ensureOutputDirectories() error {
 }
 
 func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
+	rootComponentReference := components.ComponentReferenceFromNameAndVersion(r.cfg.OCM.RootComponent.Name, r.cfg.OCM.RootComponent.Version)
 	itemFunc := func(cref components.ComponentReference) ([]components.ComponentReference, error) {
 		name, version, err := cref.ExtractNameAndVersion()
 		if err != nil {
@@ -119,6 +125,11 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 			return nil, fmt.Errorf("failed to find component version %s: %w", cref, err)
 		}
 		r.log.Info("Processing component", "component", cref)
+		if cref == rootComponentReference {
+			if err := r.verifyRootDigest(result.Descriptor); err != nil {
+				return nil, err
+			}
+		}
 
 		dv2, err := runtime.ConvertToV2(ociaccess.DefaultScheme, result.Descriptor)
 		if err != nil {
@@ -133,16 +144,51 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 			return nil, fmt.Errorf("failed to write file %s: %w", filename, err)
 		}
 
+		r.digests.Add(result.Descriptor)
 		return r.components.AddComponentDependencies(result)
 	}
 
 	walker := components.NewComponentWalker(r.log, r.components, r.workers, itemFunc)
-	rootComponentReference := components.ComponentReferenceFromNameAndVersion(r.cfg.OCM.RootComponent.Name, r.cfg.OCM.RootComponent.Version)
 
 	if err := walker.Walk(rootComponentReference); err != nil {
 		return fmt.Errorf("failed to walk components: %w", err)
 	}
+	err := r.digests.Verify(rootComponentReference, r.requireDigests)
+	stats := r.digests.Statistics()
+	r.log.Info("Component reference digest statistics",
+		"components", stats.Components, "componentsWithoutDigest", stats.ComponentsWithoutDigest,
+		"references", stats.References, "referencesWithDigest", stats.ReferencesWithDigest)
+	if err != nil {
+		return fmt.Errorf("component reference digest verification failed: %w", err)
+	}
 	r.log.Info("Finished walking components successfully.", "count", r.components.ComponentsCount())
+	return nil
+}
+
+// verifyRootDigest checks the root descriptor against the configured digest, if any.
+// It always logs the actual digest, so that it can be copied into the configuration.
+func (r *ocmComponentsResolver) verifyRootDigest(descriptor *runtime.Descriptor) error {
+	pinned := r.cfg.OCM.RootComponent.Digest
+	if pinned == nil && r.requireDigests {
+		return fmt.Errorf("digests are required, but no digest is configured for root component %s", r.cfg.OCM.RootComponent.String())
+	}
+	if pinned == nil {
+		actual, err := algorithms.Digest(descriptor, algorithms.Default, "SHA-256")
+		if err != nil {
+			return fmt.Errorf("failed to compute digest of root component: %w", err)
+		}
+		r.log.Info("Root component digest is not pinned", "component", r.cfg.OCM.RootComponent.String(),
+			"hashAlgorithm", actual.HashAlgorithm, "normalisationAlgorithm", actual.NormalisationAlgorithm, "value", actual.Value)
+		return nil
+	}
+	if err := algorithms.Verify(descriptor, runtime.Digest{
+		HashAlgorithm:          pinned.HashAlgorithm,
+		NormalisationAlgorithm: pinned.NormalisationAlgorithm,
+		Value:                  pinned.Value,
+	}); err != nil {
+		return fmt.Errorf("root component %s does not match the configured digest: %w", r.cfg.OCM.RootComponent.String(), err)
+	}
+	r.log.Info("Root component digest verified", "component", r.cfg.OCM.RootComponent.String())
 	return nil
 }
 

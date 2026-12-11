@@ -530,6 +530,50 @@ func setupOCMConfigTests(test func(conf *v1alpha1.OCMConfig) field.ErrorList, ba
 		}))))
 	})
 
+	It("should pass with a valid root component digest", func() {
+		conf := &v1alpha1.OCMConfig{
+			Repositories: []string{"https://example.com/repo"},
+			RootComponent: v1alpha1.OCMComponent{
+				Name:    "example.com/org/component",
+				Version: "1.0.0",
+				Digest: &v1alpha1.OCMDigest{
+					HashAlgorithm:          "SHA-256",
+					NormalisationAlgorithm: "jsonNormalisation/v4alpha3",
+					Value:                  "0123456789abcdef",
+				},
+			},
+		}
+
+		Expect(test(conf)).To(BeEmpty())
+	})
+
+	It("should fail with an invalid root component digest", func() {
+		conf := &v1alpha1.OCMConfig{
+			Repositories: []string{"https://example.com/repo"},
+			RootComponent: v1alpha1.OCMComponent{
+				Name:    "example.com/org/component",
+				Version: "1.0.0",
+				Digest:  &v1alpha1.OCMDigest{HashAlgorithm: "MD5", Value: "not-hex"},
+			},
+		}
+
+		errList := test(conf)
+		Expect(errList).To(ConsistOf(
+			PointTo(MatchFields(IgnoreExtras, Fields{
+				"Type":  Equal(field.ErrorTypeNotSupported),
+				"Field": Equal(baseFldPath.Child("rootComponent.digest.hashAlgorithm").String()),
+			})),
+			PointTo(MatchFields(IgnoreExtras, Fields{
+				"Type":  Equal(field.ErrorTypeNotSupported),
+				"Field": Equal(baseFldPath.Child("rootComponent.digest.normalisationAlgorithm").String()),
+			})),
+			PointTo(MatchFields(IgnoreExtras, Fields{
+				"Type":  Equal(field.ErrorTypeInvalid),
+				"Field": Equal(baseFldPath.Child("rootComponent.digest.value").String()),
+			})),
+		))
+	})
+
 	It("should fail if no repositories are provided", func() {
 		conf := &v1alpha1.OCMConfig{
 			Repositories: []string{}, // empty repositories

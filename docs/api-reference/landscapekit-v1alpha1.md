@@ -114,6 +114,7 @@ _Appears in:_
 | --- | --- | --- | --- |
 | `name` _string_ |  |  |  |
 | `version` _string_ |  |  |  |
+| `digest` _[OCMDigest](#ocmdigest)_ | Digest optionally pins the digest of the component descriptor.<br />If set, resolution fails if the descriptor fetched from the repository does not match. |  | Optional: \{\} <br /> |
 
 
 #### OCMConfig
@@ -133,6 +134,24 @@ _Appears in:_
 | `rootComponent` _[OCMComponent](#ocmcomponent)_ | RootComponent is the configuration of the root component. |  |  |
 | `originalRefs` _boolean_ | OriginalRefs is a flag to output original image references in the image vectors. |  |  |
 | `ignoreMissingComponents` _boolean_ | IgnoreMissingComponents indicates whether to ignore missing components during resolution. |  | Optional: \{\} <br /> |
+
+
+#### OCMDigest
+
+
+
+OCMDigest is the digest of a normalised OCM component descriptor.
+
+
+
+_Appears in:_
+- [OCMComponent](#ocmcomponent)
+
+| Field | Description | Default | Validation |
+| --- | --- | --- | --- |
+| `hashAlgorithm` _string_ | HashAlgorithm is the hash algorithm, either `SHA-256` or `SHA-512`. |  |  |
+| `normalisationAlgorithm` _string_ | NormalisationAlgorithm is the OCM normalisation algorithm used to compute the digest.<br />Supported: `jsonNormalisation/v4alpha3` (recommended, OCM default), `jsonNormalisation/v4alpha2`,<br />`jsonNormalisation/v4alpha1`, `jsonNormalisation/v3` (legacy alias of v4alpha2) and<br />`jsonNormalisation/v1` (legacy gardener/cc-utils format). |  |  |
+| `value` _string_ | Value is the hex encoded digest. |  |  |
 
 
 #### RepositoriesConfig

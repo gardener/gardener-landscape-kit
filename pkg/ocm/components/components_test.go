@@ -13,6 +13,7 @@ import (
 	"github.com/gardener/gardener/pkg/utils/imagevector"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	"k8s.io/apimachinery/pkg/util/sets"
 	descriptorruntime "ocm.software/open-component-model/bindings/go/descriptor/runtime"
 	descriptorv2 "ocm.software/open-component-model/bindings/go/descriptor/v2"
 	accessv1 "ocm.software/open-component-model/bindings/go/oci/spec/access/v1"
@@ -487,6 +488,31 @@ scheduler:
 		Expect(c.ComponentsCount()).To(Equal(expectedComponentCount))
 
 		Expect(c.GetSortedComponents()).To(ContainElements(ComponentReference("github.com/gardener/diki:v0.25.0")))
+	})
+
+	It("should fail if a GLK component resolves to multiple versions", func() {
+		add := func(name, version string, refs ...descriptorruntime.Reference) {
+			desc := &descriptorruntime.Descriptor{}
+			desc.Component.Name = name
+			desc.Component.Version = version
+			desc.Component.References = refs
+			_, err := c.AddComponentDependencies(&ociaccess.FindComponentVersionResult{Descriptor: desc, RepositoryHost: "registry.example.com"})
+			Expect(err).NotTo(HaveOccurred())
+		}
+		ref := func(version string) descriptorruntime.Reference {
+			return descriptorruntime.Reference{Component: "example.com/victim", Name: "victim", Version: version}
+		}
+		add("example.com/a", "v1.0.0", ref("v1.100.0"))
+		add("example.com/b", "v1.0.0", ref("v1.99.0"))
+		add("example.com/victim", "v1.100.0")
+		add("example.com/victim", "v1.99.0")
+
+		_, err := c.GetGLKComponents(sets.New("example.com/victim"), true)
+		Expect(err).To(MatchError(And(
+			ContainSubstring("component example.com/victim resolves to multiple versions"),
+			ContainSubstring("example.com/victim:v1.100.0 (referenced by [example.com/a:v1.0.0])"),
+			ContainSubstring("example.com/victim:v1.99.0 (referenced by [example.com/b:v1.0.0])"),
+		)))
 	})
 
 	It("should resolve relativeOciReference resources against the repository host", func() {
