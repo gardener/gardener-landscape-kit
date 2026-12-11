@@ -11,8 +11,25 @@ on:
         description: 'Select the type of version bump for the next release.'
 
 jobs:
+  verify-release-branch:
+    name: Verify Release Branch
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Verify branch name
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "${GITHUB_REF}" =~ ^refs/heads/release-v[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Releases must be triggered from a branch matching 'release-v<major>.<minor>' (got '${GITHUB_REF}')."
+            exit 1
+          fi
+          echo "Release branch '${GITHUB_REF_NAME}' is valid."
+
   build:
-    if: ${{ github.repository == 'gardener/gardener-landscape-kit' && startsWith(github.ref, 'refs/heads/release-v') }}
+    if: ${{ github.repository == 'gardener/gardener-landscape-kit' }}
+    needs:
+      - verify-release-branch
     uses: ./.github/workflows/build.yaml
     secrets: inherit
     permissions:
@@ -23,7 +40,7 @@ jobs:
       mode: release
 
   release-to-github-and-bump:
-    if: ${{ github.repository == 'gardener/gardener-landscape-kit' && startsWith(github.ref, 'refs/heads/release-v') }}
+    if: ${{ github.repository == 'gardener/gardener-landscape-kit' }}
     uses: gardener/cc-utils/.github/workflows/release.yaml@e43f901f1f54dfb30f834d05a443b38092d9d8c6 # 1.2885.0
     needs:
       - build

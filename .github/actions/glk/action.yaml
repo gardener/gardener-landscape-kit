@@ -25,6 +25,13 @@ inputs:
 runs:
   using: composite
   steps:
+  - name: Reject pull_request_target
+    if: ${{ github.event_name == 'pull_request_target' }}
+    shell: bash
+    run: |
+      echo "::error::The GLK action must not run on pull_request_target because PR content could expose credentials. Use pull_request instead."
+      exit 1
+
   - name: Resolve GLK version
     id: glk-version
     shell: bash
@@ -35,18 +42,21 @@ runs:
       set -euo pipefail
       if [ -n "${GLK_VERSION_INPUT}" ]; then
         version="${GLK_VERSION_INPUT}"
-        echo "Using GLK version from input: ${version}"
       elif [ -n "${GLK_COMPONENTS_FILE}" ]; then
-        version=$(yq '.components.[] | select(.name == "github.com/gardener/gardener-landscape-kit") | .version' "${GLK_COMPONENTS_FILE}")
-        echo "Using GLK version from components-file (${GLK_COMPONENTS_FILE}): ${version}"
+        version=$(yq -e -r '.components[] | select(.name == "github.com/gardener/gardener-landscape-kit") | .version' "${GLK_COMPONENTS_FILE}")
       else
-        echo "Error: either 'version' or 'components-file' must be provided" >&2
+        echo "Error: either 'image-tag' or 'components-file' must be provided" >&2
         exit 1
       fi
       if [ -z "${version}" ]; then
         echo "Error: could not determine GLK version" >&2
         exit 1
       fi
+      if [[ ! "${version}" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._:@-]*$ ]]; then
+        echo "Error: GLK version must be a single value containing only supported image tag or digest characters" >&2
+        exit 1
+      fi
+      echo "Using GLK version: ${version}"
       echo "version=${version}" >> "$GITHUB_OUTPUT"
 
   - name: Extract GLK binary from image
