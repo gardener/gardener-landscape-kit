@@ -25,25 +25,27 @@ func ValidateComponents(components *Components, advancedFields bool, fldPath *fi
 		return allErrs
 	}
 
-	// Track component names to detect duplicates
-	componentNames := sets.New[string]()
-
 	for i, component := range components.Components {
-		componentPath := fldPath.Child("components").Index(i)
-
-		// Validate individual component
-		allErrs = append(allErrs, validateComponentVector(component, advancedFields, componentPath)...)
-
-		// Check for duplicate names
-		if component != nil && component.Name != "" {
-			if componentNames.Has(component.Name) {
-				allErrs = append(allErrs, field.Duplicate(componentPath.Child("name"), component.Name))
-			} else {
-				componentNames.Insert(component.Name)
-			}
-		}
+		allErrs = append(allErrs, validateComponentVector(component, advancedFields, fldPath.Child("components").Index(i))...)
 	}
+	allErrs = append(allErrs, validateUniqueComponentNames(components, fldPath)...)
 
+	return allErrs
+}
+
+// validateUniqueComponentNames checks that no component name is listed more than once.
+func validateUniqueComponentNames(components *Components, fldPath *field.Path) field.ErrorList {
+	allErrs := field.ErrorList{}
+	componentNames := sets.New[string]()
+	for i, component := range components.Components {
+		if component == nil || component.Name == "" {
+			continue
+		}
+		if componentNames.Has(component.Name) {
+			allErrs = append(allErrs, field.Duplicate(fldPath.Child("components").Index(i).Child("name"), component.Name))
+		}
+		componentNames.Insert(component.Name)
+	}
 	return allErrs
 }
 
