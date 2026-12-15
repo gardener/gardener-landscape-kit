@@ -92,5 +92,10 @@ func NewMetadata(yamlBytes []byte) (*Metadata, error) {
 			return nil, fmt.Errorf("invalid component directory: %w", err)
 		}
 	}
+	if metadata.ComponentRef != nil {
+		if _, err := metadata.ComponentRef.supportedVersions(); err != nil {
+			return nil, fmt.Errorf("invalid metadata for component %q: %w", metadata.Name, err)
+		}
+	}
 	return metadata, nil
 }

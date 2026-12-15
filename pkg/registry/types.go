@@ -5,6 +5,7 @@
 package registry
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -14,6 +15,7 @@ import (
 	"github.com/elliotchance/orderedmap/v3"
 	"github.com/go-logr/logr"
 
+	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	"github.com/gardener/gardener-landscape-kit/pkg/components"
 	"github.com/gardener/gardener-landscape-kit/pkg/migration"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
@@ -58,6 +60,9 @@ func (r *registry) RegisterComponent(log logr.Logger, component components.Inter
 
 // GenerateBase generates registered components in the base repository.
 func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
+	if err := r.validateComponentVersions(opts); err != nil {
+		return err
+	}
 	paths, err := r.resolvePaths(opts)
 	if err != nil {
 		return err
@@ -82,6 +87,9 @@ func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
 
 // GenerateLandscape generates registered components in the landscape repository.
 func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions) error {
+	if err := r.validateComponentVersions(opts); err != nil {
+		return err
+	}
 	paths, err := r.resolvePaths(opts)
 	if err != nil {
 		return err
@@ -109,6 +117,29 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 		return err
 	}
 	return kustomization.WriteLandscapeComponentsKustomizations(opts, fluxEnabled)
+}
+
+func (r *registry) validateComponentVersions(opts components.RepositoryOptions) error {
+	var errs []error
+	for name, component := range r.components.AllFromFront() {
+		ref := component.GetComponentMetadata().ComponentRef
+		if ref == nil {
+			continue
+		}
+		var version string
+		if r.nextComponentVector != nil {
+			version, _ = r.nextComponentVector.FindComponentVersion(ref.Name)
+		}
+		if err := ref.ValidateVersion(version); err != nil {
+			err = fmt.Errorf("component %q (componentRef %q): %w", name, ref.Name, err)
+			if opts.GetVersionCheckMode() == configv1alpha1.VersionCheckModeWarning {
+				opts.GetLogger().Info("Component version check failed", "warning", err.Error())
+			} else {
+				errs = append(errs, err)
+			}
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
