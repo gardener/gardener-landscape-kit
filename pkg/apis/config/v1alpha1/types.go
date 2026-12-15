@@ -158,7 +158,8 @@ var AllowedDefaultVersionsUpdateStrategies = []string{
 	string(DefaultVersionsUpdateStrategyDisabled),
 }
 
-// VersionCheckMode controls the behavior when the tool version doesn't match the component version.
+// VersionCheckMode controls the behavior when the tool version doesn't match the GLK
+// component version or an enabled component's vector version violates its supported range.
 type VersionCheckMode string
 
 const (
@@ -180,7 +181,8 @@ type VersionConfiguration struct {
 	// Possible values are "Disabled" (default) and "ReleaseBranch".
 	// +optional
 	DefaultVersionsUpdateStrategy *DefaultVersionsUpdateStrategy `json:"defaultVersionsUpdateStrategy,omitempty"`
-	// CheckMode determines the behavior when the tool version doesn't match the gardener-landscape-kit version in the component vector.
+	// CheckMode determines the behavior when the tool version doesn't match the gardener-landscape-kit version in the component vector,
+	// or an enabled component's vector version is missing, invalid, or outside its supported range.
 	// Possible values are "Strict" (default) and "Warning".
 	// In strict mode, version mismatches cause errors. In warning mode, only warnings are logged.
 	// +optional

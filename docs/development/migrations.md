@@ -96,7 +96,10 @@ Add a `migrations` entry to the component's `meta.yaml`:
 ```yaml
 name: garden
 directory: $COMPONENTS_ROOT/gardener/garden
-componentRef: github.com/gardener/gardener
+componentRef:
+  name: github.com/gardener/gardener
+  minVersion: v1.100.0
+  maxVersion: v1.110.0
 
 migrations:
   - minVersion: 1.100.0
@@ -109,6 +112,9 @@ migrations:
 | `minVersion` | First component version (inclusive) for which this migration should run. |
 | `maxVersion` | Last component version (inclusive) for which this migration should run. |
 | `package` | Fully-qualified Go package path. Must export a `Migration` type satisfying at least one migration interface. Used as the unique migration ID. |
+
+The `componentRef` declares the generator's [supported component versions](../usage/versions.md#supported-component-versions).
+Its bounds are separate from each migration's bounds. Generation validates the supported range before any component or migration runs.
 
 The version check is applied against `NextVersion` (the version being deployed). Migrations also run on the initial generation of a component (`CurrentVersion == ""`), because the generation is idempotent and the state produced by it may itself need to be migrated.
 
