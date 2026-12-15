@@ -1,3 +1,5 @@
 name: os-gardenlinux
 directory: $COMPONENTS_ROOT/gardener-extensions/os-gardenlinux
-componentRef: github.com/gardener/gardener-extension-os-gardenlinux
+componentRef:
+  name: github.com/gardener/gardener-extension-os-gardenlinux
+  minVersion: v0.53.0

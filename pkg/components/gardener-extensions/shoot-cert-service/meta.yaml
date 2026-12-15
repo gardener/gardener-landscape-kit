@@ -1,3 +1,5 @@
 name: shoot-cert-service
 directory: $COMPONENTS_ROOT/gardener-extensions/shoot-cert-service
-componentRef: github.com/gardener/gardener-extension-shoot-cert-service
+componentRef:
+  name: github.com/gardener/gardener-extension-shoot-cert-service
+  minVersion: v1.67.0

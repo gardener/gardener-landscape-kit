@@ -1,3 +1,5 @@
 name: os-suse-chost
 directory: $COMPONENTS_ROOT/gardener-extensions/os-suse-chost
-componentRef: github.com/gardener/gardener-extension-os-suse-chost
+componentRef:
+  name: github.com/gardener/gardener-extension-os-suse-chost
+  minVersion: v1.49.0

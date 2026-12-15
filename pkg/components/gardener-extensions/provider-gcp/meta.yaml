@@ -1,3 +1,5 @@
 name: provider-gcp
 directory: $COMPONENTS_ROOT/gardener-extensions/provider-gcp
-componentRef: github.com/gardener/gardener-extension-provider-gcp
+componentRef:
+  name: github.com/gardener/gardener-extension-provider-gcp
+  minVersion: v1.58.2

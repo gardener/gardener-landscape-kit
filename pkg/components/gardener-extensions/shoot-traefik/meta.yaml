@@ -1,3 +1,5 @@
 name: shoot-traefik
 directory: $COMPONENTS_ROOT/gardener-extensions/shoot-traefik
-componentRef: github.com/gardener/gardener-extension-shoot-traefik
+componentRef:
+  name: github.com/gardener/gardener-extension-shoot-traefik
+  minVersion: v0.13.0
