@@ -23,7 +23,7 @@ glk_configure_runner_job_image() {
 glk_configure_flux_images() {
   if [ -n "${PULL_BASE_SHA:-}" ]; then
     local changed_files
-    changed_files=$(git diff --name-only --no-renames "$PULL_BASE_SHA" HEAD -- hack/flux/Dockerfile hack/flux/components-flux-upstream.yaml)
+    changed_files=$(git diff --name-only --no-renames "$PULL_BASE_SHA" HEAD -- hack/flux)
     if [ -n "$changed_files" ]; then
       echo "> Flux image build inputs changed; testing locally rebuilt controller images..."
       export BUILD_FLUX_IMAGES_LOCAL=true
