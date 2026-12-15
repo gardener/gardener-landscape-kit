@@ -623,7 +623,7 @@ func (m *mockComponent) GetComponentMetadata() *components.Metadata {
 	}
 	meta := &components.Metadata{Name: m.name}
 	if m.componentRef != "" {
-		meta.ComponentRef = &m.componentRef
+		meta.ComponentRef = &components.ComponentRef{Name: m.componentRef, MinVersion: "v2.0.0"}
 	}
 	return meta
 }

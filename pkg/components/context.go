@@ -90,9 +90,11 @@ func (c *ComponentsContext) AddComponentContext(log logr.Logger, component Metad
 		log.V(1).Info("component has no componentRef", "component", componentName)
 	} else {
 		if currentVector != nil {
-			currentVersion, _ = currentVector.FindComponentVersion(*componentRef)
+			currentVersion, _ = currentVector.FindComponentVersion(componentRef.Name)
 		}
-		nextVersion, _ = nextVector.FindComponentVersion(*componentRef)
+		if nextVector != nil {
+			nextVersion, _ = nextVector.FindComponentVersion(componentRef.Name)
+		}
 	}
 
 	c.componentToContext[componentName] = newComponentContext(currentVersion, nextVersion)
