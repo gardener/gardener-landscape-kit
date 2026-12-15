@@ -30,10 +30,10 @@ const (
 type Interface interface {
 	// RegisterComponent registers a component in the registry.
 	RegisterComponent(logr.Logger, components.Interface) error
-	// GenerateBase generates the base component.
-	GenerateBase(components.Options) error
-	// GenerateLandscape generates the landscape component.
-	GenerateLandscape(components.LandscapeOptions) error
+	// GenerateBase generates registered components in the base repository.
+	GenerateBase(components.RepositoryOptions) error
+	// GenerateLandscape generates registered components in the landscape repository.
+	GenerateLandscape(components.RepositoryLandscapeOptions) error
 }
 
 type registry struct {
@@ -46,23 +46,31 @@ type registry struct {
 
 // RegisterComponent registers a component in the registry.
 func (r *registry) RegisterComponent(log logr.Logger, component components.Interface) error {
-	r.components.Set(component.GetComponentMetadata().Name, component)
-	return r.context.AddComponentContext(log, component.GetComponentMetadata(), r.currentComponentVector, r.nextComponentVector)
+	metadata := component.GetComponentMetadata()
+	if err := r.context.AddComponentContext(log, metadata, r.currentComponentVector, r.nextComponentVector); err != nil {
+		return err
+	}
+	r.components.Set(metadata.Name, component)
+	return nil
 }
 
-// GenerateBase generates the base component.
-func (r *registry) GenerateBase(opts components.Options) error {
+// GenerateBase generates registered components in the base repository.
+func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
+	paths, err := r.resolvePaths(opts)
+	if err != nil {
+		return err
+	}
 	prepared, err := r.migrationRunner.Prepare(opts)
 	if err != nil {
 		return fmt.Errorf("failed to prepare migrations: %w", err)
 	}
 
-	for _, component := range r.components.AllFromFront() {
-		name := component.GetComponentMetadata().Name
-		if err := component.GenerateBase(r.context, opts); err != nil {
+	for name, component := range r.components.AllFromFront() {
+		componentOpts := components.NewOptions(opts, paths[name])
+		if err := component.GenerateBase(r.context, componentOpts); err != nil {
 			return err
 		}
-		if err := prepared.RunMigrateBase(name, r.context, opts); err != nil {
+		if err := prepared.RunMigrateBase(name, r.context, componentOpts); err != nil {
 			return err
 		}
 	}
@@ -70,19 +78,23 @@ func (r *registry) GenerateBase(opts components.Options) error {
 	return r.findAndRenderCustomComponents(opts)
 }
 
-// GenerateLandscape generates the landscape component.
-func (r *registry) GenerateLandscape(opts components.LandscapeOptions) error {
+// GenerateLandscape generates registered components in the landscape repository.
+func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions) error {
+	paths, err := r.resolvePaths(opts)
+	if err != nil {
+		return err
+	}
 	prepared, err := r.migrationRunner.Prepare(opts)
 	if err != nil {
 		return fmt.Errorf("failed to prepare migrations: %w", err)
 	}
 
-	for _, component := range r.components.AllFromFront() {
-		name := component.GetComponentMetadata().Name
-		if err := component.GenerateLandscape(r.context, opts); err != nil {
+	for name, component := range r.components.AllFromFront() {
+		componentOpts := components.NewLandscapeOptions(opts, paths[name])
+		if err := component.GenerateLandscape(r.context, componentOpts); err != nil {
 			return err
 		}
-		if err := prepared.RunMigrateLandscape(name, r.context, opts); err != nil {
+		if err := prepared.RunMigrateLandscape(name, r.context, componentOpts); err != nil {
 			return err
 		}
 	}
@@ -90,7 +102,19 @@ func (r *registry) GenerateLandscape(opts components.LandscapeOptions) error {
 	return r.findAndRenderCustomComponents(opts)
 }
 
-func (r *registry) findAndRenderCustomComponents(opts components.Options) error {
+func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
+	paths := make(map[string]components.ComponentPaths, r.components.Len())
+	for name, component := range r.components.AllFromFront() {
+		resolved, err := components.ResolveComponentPaths(opts, component.GetComponentMetadata())
+		if err != nil {
+			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
+		}
+		paths[name] = resolved
+	}
+	return paths, nil
+}
+
+func (r *registry) findAndRenderCustomComponents(opts components.RepositoryOptions) error {
 	return opts.GetFilesystem().Walk(opts.GetTargetPath(), func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return err
@@ -110,7 +134,7 @@ func (r *registry) findAndRenderCustomComponents(opts components.Options) error 
 	})
 }
 
-func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.Options) error {
+func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.RepositoryOptions) error {
 	relativeComponentDir, err := filepath.Rel(opts.GetTargetPath(), componentDir)
 	if err != nil {
 		return fmt.Errorf("error resolving custom component directory: %w", err)

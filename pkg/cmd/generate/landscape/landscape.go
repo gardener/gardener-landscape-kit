@@ -92,7 +92,7 @@ func validate(opts *options.Options) error {
 
 func run(_ context.Context, opts *options.Options) error {
 	fs := afero.Afero{Fs: afero.NewOsFs()}
-	componentOpts, err := components.NewLandscapeOptions(opts, fs)
+	componentOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 	if err != nil {
 		return fmt.Errorf("failed to create component options: %w", err)
 	}

@@ -153,11 +153,15 @@ func KustomizeComponent(
 		Options:       cmdOpts,
 		Config:        cfg,
 	}
-	baseOpts, err := components.NewOptions(baseGenOpts, fs)
+	baseOpts, err := components.NewRepositoryOptions(baseGenOpts, fs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create base options: %w", err)
 	}
-	if err := component.GenerateBase(components.NewContext(), baseOpts); err != nil {
+	basePaths, err := components.ResolveComponentPaths(baseOpts, component.GetComponentMetadata())
+	if err != nil {
+		return nil, err
+	}
+	if err := component.GenerateBase(components.NewContext(), components.NewOptions(baseOpts, basePaths)); err != nil {
 		return nil, fmt.Errorf("failed to generate component base: %w", err)
 	}
 
@@ -166,11 +170,15 @@ func KustomizeComponent(
 		Options:       cmdOpts,
 		Config:        cfg,
 	}
-	landscapeOpts, err := components.NewLandscapeOptions(landscapeGenOpts, fs)
+	landscapeOpts, err := components.NewRepositoryLandscapeOptions(landscapeGenOpts, fs)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create landscape options: %w", err)
 	}
-	if err := component.GenerateLandscape(components.NewContext(), landscapeOpts); err != nil {
+	landscapePaths, err := components.ResolveComponentPaths(landscapeOpts, component.GetComponentMetadata())
+	if err != nil {
+		return nil, err
+	}
+	if err := component.GenerateLandscape(components.NewContext(), components.NewLandscapeOptions(landscapeOpts, landscapePaths)); err != nil {
 		return nil, fmt.Errorf("failed to generate component landscape: %w", err)
 	}
 

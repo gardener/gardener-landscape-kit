@@ -39,7 +39,7 @@ type PreparedRunner struct {
 // Prepare loads the migration state, removes stale entries, and returns a PreparedRunner
 // for running base migrations per component. The state file is only written when stale entries
 // are removed.
-func (r *Runner) Prepare(opts components.Options) (*PreparedRunner, error) {
+func (r *Runner) Prepare(opts components.RepositoryOptions) (*PreparedRunner, error) {
 	return r.prepareState(opts.GetTargetPath(), opts.GetFilesystem())
 }
 

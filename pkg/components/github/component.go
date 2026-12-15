@@ -18,11 +18,8 @@ import (
 // DisclaimerHeader is prepended to every file written by this component.
 const DisclaimerHeader = `# This file is managed by gardener-landscape-kit (github component) and will be
 # overwritten on every 'glk generate' invocation. To stop glk from managing
-# this file, exclude the 'github' component in your glk configuration:
-#
-#   components:
-#     exclude:
-#     - github
+# this file, remove the 'github' entry from the enabled components list
+# in your glk configuration.
 #
 `
 
@@ -56,7 +53,7 @@ func (c *component) GenerateLandscape(_ components.Context, opts components.Land
 
 // writeDotGitHub walks the embedded sources and writes each file directly to the repository root with the disclaimer header prepended, overwriting any existing content.
 func (c *component) writeDotGitHub(opts components.Options) error {
-	dotGitHubRoot := path.Join(opts.GetRepoRoot(), c.Directory)
+	dotGitHubRoot := path.Join(opts.GetTargetPath(), opts.GetComponentTargetDirectory())
 	for _, src := range []struct {
 		fs   fs.FS
 		root string

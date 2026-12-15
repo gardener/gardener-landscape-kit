@@ -75,7 +75,7 @@ var _ = Describe("Kustomization", func() {
 	Describe("#writeLandscapeComponentsKustomizations", func() {
 		var (
 			fs   afero.Afero
-			opts components.Options
+			opts components.RepositoryOptions
 		)
 
 		BeforeEach(func() {
@@ -85,7 +85,7 @@ var _ = Describe("Kustomization", func() {
 			configv1alpha1.SetObjectDefaults_LandscapeKitConfiguration(config)
 
 			var err error
-			opts, err = components.NewOptions(&generateoptions.Options{
+			opts, err = components.NewRepositoryOptions(&generateoptions.Options{
 				Options: &cmd.Options{
 					Log: logr.Discard(),
 				},
@@ -119,7 +119,7 @@ var _ = Describe("Kustomization", func() {
 	})
 })
 
-func generateExampleComponentsDirectory(fs afero.Afero, opts components.Options) {
+func generateExampleComponentsDirectory(fs afero.Afero, opts components.RepositoryOptions) {
 	operatorDir := opts.GetTargetPath() + "/components/gardener/operator"
 	ExpectWithOffset(1, fs.MkdirAll(operatorDir, 0700)).To(Succeed())
 	ExpectWithOffset(1, fs.WriteFile(operatorDir+"/flux-kustomization.yaml", []byte(`apiVersion: kustomize.config.k8s.io/v1beta1`), 0600)).To(Succeed())

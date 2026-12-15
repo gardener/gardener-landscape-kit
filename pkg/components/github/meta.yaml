@@ -1,2 +1,2 @@
 name: github
-directory: .github
+directory: $REPO_ROOT/.github

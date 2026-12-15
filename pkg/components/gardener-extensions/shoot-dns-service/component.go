@@ -7,7 +7,6 @@ package dnsservice
 import (
 	"embed"
 	"fmt"
-	"path"
 
 	"github.com/gardener/gardener/pkg/utils"
 	"sigs.k8s.io/yaml"
@@ -38,7 +37,7 @@ type component struct {
 	*components.Metadata
 }
 
-// NewComponent creates a new garden component.
+// NewComponent creates the shoot-dns-service component.
 func NewComponent() (components.Interface, error) {
 	metadata, err := components.NewMetadata(metadataYAML)
 	if err != nil {
@@ -72,7 +71,7 @@ func (c *component) GenerateLandscape(_ components.Context, options components.L
 }
 
 func (c *component) getTemplateValues(opts components.Options) (map[string]any, error) {
-	return components.GetComponentVectorTemplateValues(opts, c.Directory, componentvector.NameGardenerGardenerExtensionShootDnsService)
+	return components.GetComponentVectorTemplateValues(opts, componentvector.NameGardenerGardenerExtensionShootDnsService)
 }
 
 func (c *component) writeBaseTemplateFiles(opts components.Options) error {
@@ -81,12 +80,10 @@ func (c *component) writeBaseTemplateFiles(opts components.Options) error {
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), opts.GetComponentTargetDirectory(), opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions) error {
-	relativeComponentPath := path.Join(components.DirName, c.Directory)
-
 	renderValue, err := c.getTemplateValues(opts)
 	if err != nil {
 		return err
@@ -98,15 +95,15 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 	values := utils.MergeMaps(renderValue, map[string]any{
 		"sourceKind":                  opts.GetSourceKind(),
 		"dnsControllerManagerImage":   dnsControllerManagerImageValue,
-		"landscapeComponentPath":      path.Join(opts.GetRelativeLandscapePath(), relativeComponentPath),
-		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(c.Directory),
+		"landscapeComponentPath":      opts.GetComponentRepositoryPath(),
+		"relativePathToBaseComponent": opts.GetRelativeBaseComponentPath(),
 	})
 	objects, err := files.RenderTemplateFiles(landscapeTemplates, landscapeTemplateDir, values)
 	if err != nil {
 		return err
 	}
 
-	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), path.Join(components.DirName, c.Directory), opts.GetFilesystem(), opts.GetMergeMode())
+	return files.WriteObjectsToFilesystem(objects, opts.GetTargetPath(), opts.GetComponentTargetDirectory(), opts.GetFilesystem(), opts.GetMergeMode())
 }
 
 func addDNSControllerManagerImageValue(renderValue map[string]any) (map[string]any, error) {

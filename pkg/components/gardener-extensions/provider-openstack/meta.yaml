@@ -1,3 +1,3 @@
 name: provider-openstack
-directory: gardener-extensions/provider-openstack
+directory: $COMPONENTS_ROOT/gardener-extensions/provider-openstack
 componentRef: github.com/gardener/gardener-extension-provider-openstack
