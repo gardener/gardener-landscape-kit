@@ -53,6 +53,7 @@ var _ = Describe("Component version preflight", func() {
 				logs           strings.Builder
 				run            func() error
 				valid, invalid *mockComponent
+				vector         componentvector.Interface
 			)
 			BeforeEach(func() {
 				fs = afero.Afero{Fs: afero.NewMemMapFs()}
@@ -62,7 +63,8 @@ var _ = Describe("Component version preflight", func() {
 					Repositories: &v1alpha1.RepositoriesConfig{Landscape: &v1alpha1.LandscapeRepositoryConfig{}},
 				}
 				v1alpha1.SetObjectDefaults_LandscapeKitConfiguration(config)
-				vector, err := componentvector.NewWithOverride([]byte("components:\n- name: upstream\n  version: v1.4.0\n"))
+				var err error
+				vector, err = componentvector.NewWithOverride([]byte("components:\n- name: upstream\n  version: v1.4.0\n"))
 				Expect(err).NotTo(HaveOccurred())
 				reg = newReg(nil, vector, nil)
 				valid = &mockComponent{metadata: &components.Metadata{Name: "valid", ComponentRef: &components.ComponentRef{Name: "upstream", MinVersion: "v1.2.3"}}}
@@ -81,6 +83,14 @@ var _ = Describe("Component version preflight", func() {
 			})
 
 			It("checks every enabled component before generating or updating migration state", func() {
+				migrator := &preflightMigrator{}
+				reg = newReg(nil, vector, []migration.Registration{{
+					ComponentName: "valid",
+					Package:       "example.com/valid/migration",
+					MinVersion:    "v1.0.0",
+					MaxVersion:    "v2.0.0",
+					Migrator:      migrator,
+				}})
 				Expect(reg.RegisterComponent(log, valid)).To(Succeed())
 				Expect(reg.RegisterComponent(log, invalid)).To(Succeed())
 				state := &migration.State{CompletedMigrations: []migration.StateEntry{{Package: "removed-migration"}}}
@@ -88,6 +98,7 @@ var _ = Describe("Component version preflight", func() {
 				Expect(run()).To(MatchError(And(ContainSubstring(`component "invalid"`), ContainSubstring(`componentRef "upstream"`), ContainSubstring("v1.4.0"), ContainSubstring("[1.0.0, 1.3.0)"))))
 				Expect(valid.generateBaseCalled || valid.generateLandscapeCalled).To(BeFalse())
 				Expect(invalid.generateBaseCalled || invalid.generateLandscapeCalled).To(BeFalse())
+				Expect(migrator.called).To(BeFalse())
 				actual, err := migration.ReadState(".", fs)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(actual).To(Equal(state))
@@ -135,3 +146,17 @@ var _ = Describe("Component version preflight", func() {
 		})
 	}
 })
+
+type preflightMigrator struct {
+	called bool
+}
+
+func (m *preflightMigrator) MigrateBase(_ components.Context, _ components.Options) error {
+	m.called = true
+	return nil
+}
+
+func (m *preflightMigrator) MigrateLandscape(_ components.Context, _ components.LandscapeOptions) error {
+	m.called = true
+	return nil
+}
