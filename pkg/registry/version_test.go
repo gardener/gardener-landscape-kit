@@ -13,6 +13,7 @@ import (
 	. "github.com/onsi/gomega"
 	"github.com/spf13/afero"
 
+	defaultvector "github.com/gardener/gardener-landscape-kit/componentvector"
 	"github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd"
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
@@ -23,6 +24,21 @@ import (
 )
 
 var _ = Describe("Component version preflight", func() {
+	It("accepts the embedded vector for every built-in component", func() {
+		vector, err := componentvector.NewWithOverride(defaultvector.DefaultComponentsYAML)
+		Expect(err).NotTo(HaveOccurred())
+		for _, newComponent := range registry.ComponentList {
+			component, err := newComponent()
+			Expect(err).NotTo(HaveOccurred())
+			metadata := component.GetComponentMetadata()
+			if ref := metadata.ComponentRef; ref != nil {
+				version, found := vector.FindComponentVersion(ref.Name)
+				Expect(found).To(BeTrue(), "component %s refers to missing vector entry %s", metadata.Name, ref.Name)
+				Expect(ref.ValidateVersion(version)).To(Succeed(), "component %s", metadata.Name)
+			}
+		}
+	})
+
 	for _, landscape := range []bool{false, true} {
 		name := "base"
 		if landscape {

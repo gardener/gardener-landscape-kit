@@ -1,3 +1,5 @@
 name: runtime-gvisor
 directory: $COMPONENTS_ROOT/gardener-extensions/runtime-gvisor
-componentRef: github.com/gardener/gardener-extension-runtime-gvisor
+componentRef:
+  name: github.com/gardener/gardener-extension-runtime-gvisor
+  minVersion: v0.52.0

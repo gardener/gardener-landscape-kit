@@ -1,3 +1,5 @@
 name: networking-calico
 directory: $COMPONENTS_ROOT/gardener-extensions/networking-calico
-componentRef: github.com/gardener/gardener-extension-networking-calico
+componentRef:
+  name: github.com/gardener/gardener-extension-networking-calico
+  minVersion: v1.62.0
