@@ -80,7 +80,7 @@ var _ = Describe("Context", func() {
 			var ok bool
 			a, ok = ctx.(adder)
 			Expect(ok).To(BeTrue(), "NewComponentsContext result must implement AddComponentContext")
-			meta = &fakeMetadata{meta: &components.Metadata{Name: "gardener", ComponentRef: &componentRef}}
+			meta = &fakeMetadata{meta: &components.Metadata{Name: "gardener", ComponentRef: &components.ComponentRef{Name: componentRef, MinVersion: "v2.0.0"}}}
 		})
 
 		It("should add a component context with versions from both vectors", func() {
@@ -110,7 +110,7 @@ var _ = Describe("Context", func() {
 
 		It("should set empty version strings when the component is absent from the vectors", func() {
 			unknownRef := "github.com/gardener/unknown"
-			unknownMeta := &fakeMetadata{meta: &components.Metadata{Name: "unknown", ComponentRef: &unknownRef}}
+			unknownMeta := &fakeMetadata{meta: &components.Metadata{Name: "unknown", ComponentRef: &components.ComponentRef{Name: unknownRef, MinVersion: "v2.0.0"}}}
 			Expect(a.AddComponentContext(log, unknownMeta, currentVector, nextVector)).To(Succeed())
 
 			compCtx, found := ctx.FindComponentContext("unknown")
@@ -146,7 +146,7 @@ var _ = Describe("Context", func() {
 			var ok bool
 			a, ok = ctx.(adder)
 			Expect(ok).To(BeTrue())
-			meta = &fakeMetadata{meta: &components.Metadata{Name: "gardener", ComponentRef: &componentRef}}
+			meta = &fakeMetadata{meta: &components.Metadata{Name: "gardener", ComponentRef: &components.ComponentRef{Name: componentRef, MinVersion: "v2.0.0"}}}
 		})
 
 		It("should return the component context for the component", func() {
