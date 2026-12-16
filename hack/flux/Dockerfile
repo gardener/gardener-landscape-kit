@@ -26,7 +26,7 @@ ENTRYPOINT ["/controller"]
 # kustomize: keep the upstream Alpine runtime tools and GPG configuration, but refresh packages.
 # This does not fix vulnerabilities embedded in the copied Go binary.
 # renovate: datasource=docker
-FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS kustomize
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS kustomize
 RUN apk --no-cache upgrade \
     && apk --no-cache add ca-certificates git openssh-client gnupg tini \
     && update-ca-certificates
