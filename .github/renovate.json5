@@ -14,7 +14,17 @@
 ```other dependency\n\
 The following dependencies have been updated:\n\
 {{#each upgrades as |upgrade|}}\n\
-- `{{upgrade.depName}}` from `{{upgrade.currentVersion}}` to `{{upgrade.newVersion}}`. {{#if (equals upgrade.datasource 'github-releases')}}[Release Notes](https://github.com/{{upgrade.depName}}/releases/tag/{{upgrade.newVersion}}){{/if}}\n\
+- {{#if (equals upgrade.updateType 'digest')}}\
+`{{upgrade.depName}}:{{upgrade.currentValue}}` digest from `{{upgrade.currentDigest}}` to `{{upgrade.newDigest}}`.\
+{{else if (equals upgrade.updateType 'pinDigest')}}\
+`{{upgrade.depName}}:{{upgrade.currentValue}}` pinned to `{{upgrade.newDigest}}`.\
+{{else}}\
+`{{upgrade.depName}}` from `{{#if upgrade.currentVersion}}{{upgrade.currentVersion}}{{else}}{{upgrade.currentValue}}{{/if}}` \
+to `{{#if upgrade.newVersion}}{{upgrade.newVersion}}{{else}}{{upgrade.newValue}}{{/if}}`. \
+{{#if (equals upgrade.datasource 'github-releases')}}\
+[Release Notes](https://github.com/{{upgrade.depName}}/releases/tag/{{upgrade.newVersion}})\
+{{/if}}\
+{{/if}}\n\
 {{/each}}\n\
 ```",
   customManagers: [
