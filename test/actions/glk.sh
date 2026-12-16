@@ -6,7 +6,7 @@
 
 set -euo pipefail
 
-repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 work_dir=$(mktemp -d)
 trap 'rm -rf "$work_dir"' EXIT
 
@@ -81,4 +81,4 @@ if bash "$resolve_script" >/dev/null 2>&1; then
   exit 1
 fi
 
-echo 'GLK image pin tests passed'
+echo 'GLK action tests passed'
