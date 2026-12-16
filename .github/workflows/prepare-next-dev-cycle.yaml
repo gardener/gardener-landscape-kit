@@ -70,11 +70,8 @@ jobs:
           set -euo pipefail
           printf '%s\n' "${{ steps.version.outputs.next }}" > pkg/utils/version/VERSION
 
-      - name: Run make generate
-        run: |
-          set -euo pipefail
-          export PATH="${PATH}:$(go env GOROOT)/bin"
-          make generate
+      - name: Sync GLK version
+        run: make sync-glk-version
 
       - name: Prepare branch
         id: branch
@@ -115,7 +112,7 @@ jobs:
           paths: |
             pkg/utils/version/VERSION
             componentvector/components.yaml
-          message: 'Prepare next Dev Cycle `${{ steps.version.outputs.next }}` [make generate]'
+          message: 'Prepare next Dev Cycle `${{ steps.version.outputs.next }}`'
 
       - name: Open pull request
         env:

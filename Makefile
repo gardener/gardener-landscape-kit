@@ -66,7 +66,7 @@ tools-for-generate: $(CRD_REF_DOCS)
 	@go mod download
 
 .PHONY: sync-glk-version
-sync-glk-version:
+sync-glk-version: $(YQ)
 	@$(HACK_DIR)/sync-glk-version.sh
 
 .PHONY: generate
