@@ -83,6 +83,9 @@ generate: sync-glk-version tools-for-generate $(GOIMPORTS) $(FLUX_CLI) $(YQ)
 .PHONY: prepare-release
 prepare-release: sync-glk-version
 
+.PHONY: prepare-next-dev-cycle
+prepare-next-dev-cycle: sync-glk-version
+
 .PHONY: check
 check: $(GOIMPORTS) $(GOLANGCI_LINT) $(YQ)
 	@REPO_ROOT=$(REPO_ROOT) bash $(GARDENER_HACK_DIR)/check.sh --golangci-lint-config=./.golangci.yaml ./cmd/... ./pkg/... ./hack/tools/...
