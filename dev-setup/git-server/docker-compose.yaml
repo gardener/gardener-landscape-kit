@@ -9,7 +9,7 @@ services:
     - GIT_USER_PASSWORD
     - RUNNER_JOB_IMAGE_LOCAL
     container_name: glk-forgejo
-    image: codeberg.org/forgejo/forgejo:16.0.7@sha256:c0fddfc04075e4198cc8e075fe6a1182984a5a7d5951c3a3c39b7fba2f10fbce
+    image: codeberg.org/forgejo/forgejo:17.0.3@sha256:7bf5cf75fd7041545a81f44581a2cc4683d8ecd71e9600c95cdc9294185306b8
     entrypoint: [ "/bin/sh", "/entrypoint.sh" ]
     healthcheck:
       test: [ "CMD-SHELL", "curl -sf http://localhost:6080/api/healthz >/dev/null && test -f /runner/config.yaml && ! grep -qE '<TOKEN>|<UUID>' /runner/config.yaml" ]
