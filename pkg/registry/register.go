@@ -116,15 +116,16 @@ func RegisterAllComponents(log logr.Logger, registry Interface, config *v1alpha1
 // validateOutputPaths checks resolved repository-relative paths, independently of component types.
 func validateOutputPaths(paths map[string]string, discoveryRoot string) error {
 	names := slices.Sorted(maps.Keys(paths))
+	discoveryRoot = strings.ToLower(discoveryRoot)
 	for i, name := range names {
-		directory := paths[name]
+		directory := strings.ToLower(paths[name])
 		if discoveryRoot != "" && directory == discoveryRoot {
-			return fmt.Errorf("component %q output directory %q is reserved for Flux component discovery", name, directory)
+			return fmt.Errorf("component %q output directory %q is reserved for Flux component discovery", name, paths[name])
 		}
 		for _, otherName := range names[:i] {
-			other := paths[otherName]
+			other := strings.ToLower(paths[otherName])
 			if directory == other || directory == "." || other == "." || strings.HasPrefix(directory, other+"/") || strings.HasPrefix(other, directory+"/") {
-				return fmt.Errorf("components %q and %q have conflicting target directories %q and %q", otherName, name, other, directory)
+				return fmt.Errorf("components %q and %q have conflicting target directories %q and %q", otherName, name, paths[otherName], paths[name])
 			}
 		}
 	}

@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// ValidateRelativeDirectory checks directory segments, optionally rejecting hidden directories.
+// ValidateRelativeDirectory checks directory segments and reserved manifest names, optionally rejecting hidden directories.
 func ValidateRelativeDirectory(directory string, rejectHidden bool) error {
 	for segment := range strings.SplitSeq(directory, "/") {
 		if segment == "" || segment == "." || segment == ".." {
@@ -17,6 +17,9 @@ func ValidateRelativeDirectory(directory string, rejectHidden bool) error {
 		}
 		if rejectHidden && strings.HasPrefix(segment, ".") {
 			return fmt.Errorf("path %q contains a hidden directory segment", directory)
+		}
+		if strings.EqualFold(segment, "kustomization.yaml") || strings.EqualFold(segment, "flux-kustomization.yaml") {
+			return fmt.Errorf("path %q contains a reserved manifest name", directory)
 		}
 		for _, r := range segment {
 			if !isValidPathRune(r) {

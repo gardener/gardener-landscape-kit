@@ -69,8 +69,10 @@ kustomize build <landscape-target>/components
 
 Paths must contain non-empty segments using only letters (`a-z`, `A-Z`), digits, dots, underscores, and hyphens.
 Hidden (dot-prefixed) segments, `.` and `..` segments, leading or trailing slashes, and repeated slashes are rejected.
+The manifest names `kustomization.yaml` and `flux-kustomization.yaml` are reserved and cannot be used as directory segments,
+regardless of case.
 Overrides always resolve to a subdirectory of `components/`.
-Enabled components cannot have equal or overlapping output directories, including conflicts with
+Enabled components cannot have equal or overlapping output directories (compared case-insensitively), including conflicts with
 another component's default directory.
 Repository targets and `baseLink` also reject parent traversal, `.git` and `.glk` segments,
 backslashes, and control characters. Generated writes are confined to the repository root;

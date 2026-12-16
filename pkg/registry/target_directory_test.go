@@ -110,9 +110,14 @@ var _ = Describe("Component target directories", func() {
 		}
 	},
 		Entry("equal", "custom/garden", "custom/garden", false),
+		Entry("equal ignoring case", "Custom/Garden", "custom/garden", false),
 		Entry("ancestor", "custom", "custom/operator", false),
+		Entry("ancestor ignoring case", "CUSTOM", "custom/operator", false),
+		Entry("descendant ignoring case", "custom/garden", "CUSTOM", false),
 		Entry("default", "gardener/operator", "", false),
+		Entry("default ignoring case", "Gardener/Operator", "", false),
 		Entry("shared prefix", "custom/garden", "custom/garden-other", true),
+		Entry("shared prefix ignoring case", "Custom/Garden", "custom/garden-other", true),
 	)
 
 	It("rejects repository-root collisions before component generation", func() {
