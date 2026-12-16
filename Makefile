@@ -66,7 +66,7 @@ tools-for-generate: $(CRD_REF_DOCS)
 	@go mod download
 
 .PHONY: sync-glk-version
-sync-glk-version:
+sync-glk-version: $(YQ)
 	@$(HACK_DIR)/sync-glk-version.sh
 
 .PHONY: generate
@@ -82,6 +82,9 @@ generate: sync-glk-version tools-for-generate $(GOIMPORTS) $(FLUX_CLI) $(YQ)
 
 .PHONY: prepare-release
 prepare-release: sync-glk-version
+
+.PHONY: prepare-next-dev-cycle
+prepare-next-dev-cycle: sync-glk-version
 
 .PHONY: check
 check: $(GOIMPORTS) $(GOLANGCI_LINT) $(YQ)
