@@ -37,9 +37,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           token: ${{ steps.github-auth.outputs.token }}
-
-      - name: Set up git identity
-        uses: gardener/cc-utils/.github/actions/setup-git-identity@e4c03adb1925814693db7e16a439c3f297ac7f6c # 1.2892.0
+          # Retry checks must recognise branches initialised before main advanced.
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
@@ -77,34 +76,53 @@ jobs:
           export PATH="${PATH}:$(go env GOROOT)/bin"
           make generate
 
-      - name: Create branch and push
-        id: push
+      - name: Prepare branch
+        id: branch
         env:
           NEXT: ${{ steps.version.outputs.next }}
         run: |
           set -euo pipefail
           BRANCH="prepare-dev-cycle-${NEXT}"
-          git checkout -b "${BRANCH}"
+          BASE="$(git rev-parse HEAD)"
+          NEEDS_COMMIT=true
           git add pkg/utils/version/VERSION componentvector/components.yaml
-          git commit --signoff -m "Prepare next Dev Cycle \`${NEXT}\`"$'\n\n'"[make generate]"
           if git fetch origin "refs/heads/${BRANCH}"; then
-            # A previous run may have pushed the branch before PR creation failed.
-            # Reuse it only if the version-bump files match; never overwrite it.
-            if ! git diff --quiet HEAD FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml; then
-              echo "::error::Branch ${BRANCH} already exists with different version-bump files."
+            # Reuse a completed bump, or resume an unchanged base from this branch's history.
+            if git diff --cached --quiet FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml; then
+              NEEDS_COMMIT=false
+            elif git merge-base --is-ancestor FETCH_HEAD HEAD &&
+                 git diff --quiet HEAD FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml; then
+              BASE="$(git rev-parse FETCH_HEAD)"
+            else
+              echo "::error::Branch ${BRANCH} neither matches the generated bump nor points to an unchanged ancestor base."
               exit 1
             fi
           else
-            git push origin "HEAD:${BRANCH}"
+            # Create only at the already signed base; fail if another run created the branch first.
+            git push --force-with-lease="refs/heads/${BRANCH}:" origin "${BASE}:refs/heads/${BRANCH}"
           fi
           echo "branch=${BRANCH}" >> "${GITHUB_OUTPUT}"
+          echo "base=${BASE}" >> "${GITHUB_OUTPUT}"
+          echo "needs-commit=${NEEDS_COMMIT}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create signed commit
+        if: steps.branch.outputs.needs-commit == 'true'
+        uses: gardener/cc-utils/.github/actions/signed-commit@e4c03adb1925814693db7e16a439c3f297ac7f6c # 1.2892.0
+        with:
+          token: ${{ steps.github-auth.outputs.token }}
+          branch: ${{ steps.branch.outputs.branch }}
+          expected-head-oid: ${{ steps.branch.outputs.base }}
+          paths: |
+            pkg/utils/version/VERSION
+            componentvector/components.yaml
+          message: 'Prepare next Dev Cycle `${{ steps.version.outputs.next }}` [make generate]'
 
       - name: Open pull request
         env:
           GH_TOKEN: ${{ steps.github-auth.outputs.token }}
           CURRENT: ${{ steps.version.outputs.current }}
           NEXT: ${{ steps.version.outputs.next }}
-          BRANCH: ${{ steps.push.outputs.branch }}
+          BRANCH: ${{ steps.branch.outputs.branch }}
           PR_BODY: |
             <!-- Please ensure that you do not include company internal information. -->
 
