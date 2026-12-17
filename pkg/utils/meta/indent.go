@@ -273,17 +273,19 @@ func findScalarLines(docs []*yaml.Node, lines [][]byte) map[int]bool {
 
 func markBlockScalarLines(startLine int, lines [][]byte, out map[int]bool) {
 	headerIdx := startLine - 1
-	headerIndent := lineIndent(lines[headerIdx])
-	if headerIndent < 0 {
-		headerIndent = 0
+	headerLine := lines[headerIdx]
+	explicitIndent := 0
+	if ind := lineIndent(headerLine); ind >= 0 {
+		explicitIndent, _ = parseBlockScalarHeader(headerLine[ind:])
 	}
+	state := startBlockScalar(headerLine, explicitIndent)
 	for i := headerIdx + 1; i < len(lines); i++ {
 		ind := lineIndent(lines[i])
 		if ind < 0 {
 			out[i+1] = true
 			continue
 		}
-		if ind <= headerIndent {
+		if !state.containsLine(ind) {
 			break
 		}
 		out[i+1] = true
@@ -386,8 +388,7 @@ func reindentEncodedComments(encoded []byte, prefix string) []byte {
 	}
 	lines := bytes.Split(encoded, []byte("\n"))
 	stack := []int{0}
-	inBlockScalar := false
-	blockHeaderIndent := 0
+	var blockScalar blockScalarState
 	prefixBytes := []byte(prefix)
 
 	for i, line := range lines {
@@ -397,11 +398,8 @@ func reindentEncodedComments(encoded []byte, prefix string) []byte {
 		}
 		trimmed := line[indent:]
 
-		if inBlockScalar {
-			if indent > blockHeaderIndent {
-				continue
-			}
-			inBlockScalar = false
+		if blockScalar.containsLine(indent) {
+			continue
 		}
 
 		next := nextIndentStack(stack, indent)
@@ -417,35 +415,126 @@ func reindentEncodedComments(encoded []byte, prefix string) []byte {
 
 		if trimmed[0] != '#' {
 			stack = next
-			if endsWithBlockScalarIndicator(trimmed) {
-				inBlockScalar = true
-				blockHeaderIndent = indent
+			if explicitIndent, ok := parseBlockScalarHeader(trimmed); ok {
+				blockScalar = startBlockScalar(line, explicitIndent)
 			}
 		}
 	}
 	return bytes.Join(lines, []byte("\n"))
 }
 
-// endsWithBlockScalarIndicator reports whether a non-comment YAML line opens a block scalar (| or >).
-func endsWithBlockScalarIndicator(trimmed []byte) bool {
+type blockScalarState struct {
+	active        bool
+	headerIndent  int
+	contentIndent int
+}
+
+func startBlockScalar(line []byte, explicitIndent int) blockScalarState {
+	headerIndent := effectiveBlockHeaderIndent(line)
+	contentIndent := -1
+	if explicitIndent > 0 {
+		contentIndent = headerIndent + explicitIndent
+	}
+	return blockScalarState{
+		active:        true,
+		headerIndent:  headerIndent,
+		contentIndent: contentIndent,
+	}
+}
+
+// containsLine reports whether a non-blank line at indent belongs to the active block scalar.
+// When it returns false, the block scalar has ended and active is cleared.
+func (b *blockScalarState) containsLine(indent int) bool {
+	if !b.active {
+		return false
+	}
+	if b.contentIndent >= 0 {
+		if indent >= b.contentIndent {
+			return true
+		}
+		b.active = false
+		return false
+	}
+	if indent <= b.headerIndent {
+		b.active = false
+		return false
+	}
+	b.contentIndent = indent
+	return true
+}
+
+// effectiveBlockHeaderIndent returns the parent block indentation for a line opening a block scalar.
+// For sequence items containing a mapping key (e.g. "- object: |" or "- - object: |"), it returns
+// the column of the mapping key rather than the leading '-'. For sequence items that are themselves
+// block scalars (e.g. "- |" or "- &anchor |"), it returns the column of the owning '-'.
+func effectiveBlockHeaderIndent(line []byte) int {
+	pos := lineIndent(line)
+	if pos < 0 {
+		return 0
+	}
+	for pos < len(line) && line[pos] == '-' && (pos+1 == len(line) || line[pos+1] == ' ' || line[pos+1] == '\t') {
+		next := pos + 1
+		for next < len(line) && (line[next] == ' ' || line[next] == '\t') {
+			next++
+		}
+		if next >= len(line) {
+			break
+		}
+		if line[next] == '-' && (next+1 == len(line) || line[next+1] == ' ' || line[next+1] == '\t') {
+			pos = next
+			continue
+		}
+		if hasMappingColon(line[next:]) {
+			return next
+		}
+		break
+	}
+	return pos
+}
+
+func hasMappingColon(s []byte) bool {
+	if idx := bytes.Index(s, []byte(" #")); idx >= 0 {
+		s = s[:idx]
+	}
+	for i, b := range s {
+		if b != ':' {
+			continue
+		}
+		if i+1 == len(s) || s[i+1] == ' ' || s[i+1] == '\t' || s[i+1] == '|' || s[i+1] == '>' || s[i+1] == '\r' {
+			return true
+		}
+	}
+	return false
+}
+
+// parseBlockScalarHeader reports whether a non-comment YAML line opens a block scalar (| or >),
+// and returns any explicit indentation indicator (1-9, or 0 if auto-detected).
+func parseBlockScalarHeader(trimmed []byte) (int, bool) {
 	// Strip trailing inline comment if any (preceded by space).
 	if idx := bytes.Index(trimmed, []byte(" #")); idx >= 0 {
 		trimmed = trimmed[:idx]
 	}
 	trimmed = bytes.TrimRight(trimmed, " \t\r")
 	if len(trimmed) == 0 {
-		return false
+		return 0, false
 	}
 	// Walk backwards over optional chomping ('-', '+') and indentation ('1'-'9') indicators.
+	explicitIndent := 0
 	pos := len(trimmed) - 1
 	for pos >= 0 && (trimmed[pos] == '-' || trimmed[pos] == '+' || (trimmed[pos] >= '1' && trimmed[pos] <= '9')) {
+		if trimmed[pos] >= '1' && trimmed[pos] <= '9' {
+			explicitIndent = int(trimmed[pos] - '0')
+		}
 		pos--
 	}
 	if pos < 0 || (trimmed[pos] != '|' && trimmed[pos] != '>') {
-		return false
+		return 0, false
 	}
 	// Indicator must be at start of line or preceded by whitespace or ':'.
-	return pos == 0 || trimmed[pos-1] == ' ' || trimmed[pos-1] == '\t' || trimmed[pos-1] == ':'
+	if pos == 0 || trimmed[pos-1] == ' ' || trimmed[pos-1] == '\t' || trimmed[pos-1] == ':' {
+		return explicitIndent, true
+	}
+	return 0, false
 }
 
 func isYAMLDocBoundary(trimmed []byte) bool {

@@ -154,25 +154,31 @@ func parseDocumentStream(src []byte) (*documentStream, error) {
 }
 
 // splitAtDocBoundaries splits lines on YAML document start ("---") and end ("...") markers
-// that are not inside any parsed scalar body.
+// that are not inside any parsed scalar body. Content following "---" on the same line
+// (such as one-line flow YAML or an inline comment) is preserved as the start of the new chunk.
 func splitAtDocBoundaries(lines [][]byte, scalarLines map[int]bool) [][]byte {
 	var chunks [][]byte
-	start := 0
+	var cur [][]byte
+	flush := func() {
+		if len(cur) > 0 {
+			chunks = append(chunks, bytes.Join(cur, []byte("\n")))
+			cur = nil
+		}
+	}
 	for i, line := range lines {
-		if scalarLines[i+1] {
+		// YAML document markers must appear at column 0 (no leading indentation).
+		if !scalarLines[i+1] && isYAMLDocBoundary(line) {
+			flush()
+			if bytes.HasPrefix(line, []byte("---")) {
+				if rest := bytes.TrimLeft(line[3:], " \t"); len(bytes.TrimRight(rest, " \t\r")) > 0 {
+					cur = append(cur, rest)
+				}
+			}
 			continue
 		}
-		// YAML document markers must appear at column 0 (no leading indentation).
-		if isYAMLDocBoundary(line) {
-			if i > start {
-				chunks = append(chunks, bytes.Join(lines[start:i], []byte("\n")))
-			}
-			start = i + 1
-		}
+		cur = append(cur, line)
 	}
-	if start < len(lines) {
-		chunks = append(chunks, bytes.Join(lines[start:], []byte("\n")))
-	}
+	flush()
 	return chunks
 }
 
