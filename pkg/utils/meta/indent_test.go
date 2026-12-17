@@ -141,5 +141,50 @@ var _ = Describe("YAML Comment Indentation", func() {
 			_, err = ThreeWayMergeManifest(newDefault, newDefault, result, configv1alpha1.MergeModeSilent)
 			Expect(err).NotTo(HaveOccurred())
 		})
+
+		It("should not leak comment sentinels after block scalars inside list items", func() {
+			input := []byte(
+				"# top comment\n" +
+					"items:\n" +
+					"- object : |\n" +
+					"     # comment\n" +
+					"     foo: bar\n" +
+					"  # sibling comment\n" +
+					"  other: value\n" +
+					"- |\n" +
+					"  # direct block scalar item\n" +
+					"  baz: qux\n" +
+					"# trailing comment\n",
+			)
+
+			result, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).NotTo(MatchRegexp(`#[0-9a-f]{32}:\d+:#`))
+			Expect(string(result)).To(ContainSubstring("  # sibling comment\n  other: value\n"))
+			Expect(string(result)).To(ContainSubstring("    # comment\n    foo: bar\n"))
+			Expect(string(result)).To(ContainSubstring("# trailing comment\n"))
+
+			// Verify idempotency on subsequent round-trip.
+			second, err := ThreeWayMergeManifest(result, result, result, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(second)).To(Equal(string(result)))
+		})
+
+		It("should handle block scalars with explicit indentation indicators in list items", func() {
+			input := []byte(
+				"# top comment\n" +
+					"items:\n" +
+					"- object: |2\n" +
+					"      # deeply indented first line\n" +
+					"    # still inside block scalar\n" +
+					"  # sibling comment outside block scalar\n" +
+					"  other: value\n",
+			)
+
+			result, err := ThreeWayMergeManifest(nil, input, nil, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).NotTo(MatchRegexp(`#[0-9a-f]{32}:\d+:#`))
+			Expect(string(result)).To(ContainSubstring("  # sibling comment outside block scalar\n  other: value\n"))
+		})
 	})
 })

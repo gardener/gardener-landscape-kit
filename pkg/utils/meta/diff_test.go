@@ -348,5 +348,37 @@ data:
 			Expect(err).NotTo(HaveOccurred())
 			Expect(string(result)).To(Equal("apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: keep\n"))
 		})
+
+		It("should merge one-line flow-style YAML manifests", func() {
+			oldDefault := []byte("{apiVersion: v1, kind: ConfigMap, metadata: {name: test}, data: {foo: bar, keep: old}}")
+			newDefault := []byte("{apiVersion: v1, kind: ConfigMap, metadata: {name: test}, data: {foo: bar, keep: updated, added: yes}}")
+			current := []byte("{apiVersion: v1, kind: ConfigMap, metadata: {name: test}, data: {foo: custom, keep: old}}")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(MatchYAML(`
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: test
+data:
+  foo: custom
+  keep: updated
+  added: yes
+`))
+		})
+
+		It("should preserve one-line YAML documents on the same line as '---'", func() {
+			oldDefault := []byte("--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm1}, data: {foo: old1}}\n--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm2}, data: {bar: old2}}")
+			newDefault := []byte("--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm1}, data: {foo: new1}}\n--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm2}, data: {bar: new2}}")
+			current := []byte("--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm1}, data: {foo: user1}}\n--- {apiVersion: v1, kind: ConfigMap, metadata: {name: cm2}, data: {bar: old2}}")
+
+			result, err := ThreeWayMergeManifest(oldDefault, newDefault, current, configv1alpha1.MergeModeSilent)
+			Expect(err).NotTo(HaveOccurred())
+			Expect(string(result)).To(ContainSubstring("name: cm1"))
+			Expect(string(result)).To(ContainSubstring("foo: user1"))
+			Expect(string(result)).To(ContainSubstring("name: cm2"))
+			Expect(string(result)).To(ContainSubstring("bar: new2"))
+		})
 	})
 })
