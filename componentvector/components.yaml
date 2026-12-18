@@ -24,7 +24,7 @@ components:
   version: v1.156.0
 - name: github.com/gardener/gardener-extension-networking-calico
   sourceRepository: https://github.com/gardener/gardener-extension-networking-calico
-  version: v1.62.0
+  version: v1.63.0
   resources:
     admissionCalicoRuntime:
       helmChart:
