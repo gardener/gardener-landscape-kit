@@ -14,7 +14,7 @@ resources:
     relation: external
     access:
       type: ociRegistry
-      imageReference: ghcr.io/fluxcd/flux-cli:v2.10.2
+      imageReference: ghcr.io/fluxcd/flux-cli:v2.10.2@sha256:93ea80c999baa0638323fda24a74780ec74ae28c2866f8a1c8dfb39d0466122f
     labels:
       - name: imagevector.gardener.cloud/name
         value: flux-cli
