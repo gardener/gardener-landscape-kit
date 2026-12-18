@@ -7,6 +7,7 @@ package registry
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/gardener/gardener-landscape-kit/pkg/migration"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/kustomization"
 )
 
 const (
@@ -68,7 +70,7 @@ func (r *registry) GenerateBase(opts components.RepositoryOptions) error {
 	for name, component := range r.components.AllFromFront() {
 		componentOpts := components.NewOptions(opts, paths[name])
 		if err := component.GenerateBase(r.context, componentOpts); err != nil {
-			return err
+			return fmt.Errorf("generate base for component %q: %w", name, err)
 		}
 		if err := prepared.RunMigrateBase(name, r.context, componentOpts); err != nil {
 			return err
@@ -84,6 +86,10 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 	if err != nil {
 		return err
 	}
+	_, fluxEnabled := paths["flux"]
+	if err := kustomization.ValidateLandscapeDiscovery(opts, fluxEnabled); err != nil {
+		return err
+	}
 	prepared, err := r.migrationRunner.Prepare(opts)
 	if err != nil {
 		return fmt.Errorf("failed to prepare migrations: %w", err)
@@ -92,24 +98,56 @@ func (r *registry) GenerateLandscape(opts components.RepositoryLandscapeOptions)
 	for name, component := range r.components.AllFromFront() {
 		componentOpts := components.NewLandscapeOptions(opts, paths[name])
 		if err := component.GenerateLandscape(r.context, componentOpts); err != nil {
-			return err
+			return fmt.Errorf("generate landscape for component %q: %w", name, err)
 		}
 		if err := prepared.RunMigrateLandscape(name, r.context, componentOpts); err != nil {
 			return err
 		}
 	}
 
-	return r.findAndRenderCustomComponents(opts)
+	if err := r.findAndRenderCustomComponents(opts); err != nil {
+		return err
+	}
+	return kustomization.WriteLandscapeComponentsKustomizations(opts, fluxEnabled)
 }
 
 func (r *registry) resolvePaths(opts components.RepositoryOptions) (map[string]components.ComponentPaths, error) {
+	for _, output := range []string{opts.GetTargetPath(), filepath.Join(opts.GetTargetPath(), files.GLKSystemDirName)} {
+		if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+			return nil, err
+		}
+	}
 	paths := make(map[string]components.ComponentPaths, r.components.Len())
+	outputPaths := make(map[string]string, r.components.Len())
 	for name, component := range r.components.AllFromFront() {
 		resolved, err := components.ResolveComponentPaths(opts, component.GetComponentMetadata())
 		if err != nil {
 			return nil, fmt.Errorf("resolve paths for component %q: %w", name, err)
 		}
 		paths[name] = resolved
+		for _, output := range []string{
+			filepath.Join(resolved.OutputRoot, resolved.Directory),
+			filepath.Join(resolved.OutputRoot, files.GLKSystemDirName, files.DefaultDirName, resolved.Directory),
+		} {
+			if err := files.ValidateWritePath(opts.GetFilesystem(), opts.GetRepoRoot(), output); err != nil {
+				return nil, fmt.Errorf("validate output for component %q: %w", name, err)
+			}
+		}
+		if resolved.Directory != "" {
+			outputPaths[name] = resolved.RepositoryPath
+		}
+	}
+	// Also validate the actual generation targets, including components registered directly.
+	var discoveryRoot string
+	if _, fluxEnabled := paths["flux"]; fluxEnabled {
+		target, err := filepath.Rel(opts.GetRepoRoot(), opts.GetTargetPath())
+		if err != nil {
+			return nil, err
+		}
+		discoveryRoot = path.Join(filepath.ToSlash(target), components.DirName)
+	}
+	if err := validateOutputPaths(outputPaths, discoveryRoot); err != nil {
+		return nil, err
 	}
 	return paths, nil
 }
@@ -137,7 +175,7 @@ func (r *registry) findAndRenderCustomComponents(opts components.RepositoryOptio
 func (r *registry) renderCustomComponents(ocmComponentName, componentDir string, opts components.RepositoryOptions) error {
 	relativeComponentDir, err := filepath.Rel(opts.GetTargetPath(), componentDir)
 	if err != nil {
-		return fmt.Errorf("error resolving custom component directory: %w", err)
+		return fmt.Errorf("error resolving custom component directory %q: %w", componentDir, err)
 	}
 	componentVector, err := opts.GetComponentsVector(relativeComponentDir)
 	if err != nil {

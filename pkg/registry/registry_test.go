@@ -187,7 +187,8 @@ var _ = Describe("Registry", func() {
 
 			err := reg.GenerateBase(options)
 			Expect(err).To(HaveOccurred())
-			Expect(err).To(Equal(expectedErr))
+			Expect(errors.Is(err, expectedErr)).To(BeTrue())
+			Expect(err).To(MatchError(ContainSubstring(`generate base for component "mockComp"`)))
 		})
 
 		It("should stop at first error and not call subsequent components", func() {
@@ -209,7 +210,7 @@ var _ = Describe("Registry", func() {
 			Expect(reg.RegisterComponent(log, mockComp2)).To(Succeed())
 
 			err := reg.GenerateBase(options)
-			Expect(err).To(Equal(expectedErr))
+			Expect(errors.Is(err, expectedErr)).To(BeTrue())
 			Expect(mockComp1.generateBaseCalled).To(BeTrue())
 			Expect(mockComp2.generateBaseCalled).To(BeFalse())
 		})
@@ -276,7 +277,8 @@ var _ = Describe("Registry", func() {
 
 			err := reg.GenerateLandscape(landscapeOptions)
 			Expect(err).To(HaveOccurred())
-			Expect(err).To(Equal(expectedErr))
+			Expect(errors.Is(err, expectedErr)).To(BeTrue())
+			Expect(err).To(MatchError(ContainSubstring(`generate landscape for component "mockComp"`)))
 		})
 
 		It("should stop at first error and not call subsequent components", func() {
@@ -298,7 +300,7 @@ var _ = Describe("Registry", func() {
 			Expect(reg.RegisterComponent(logr.Discard(), mockComp2)).To(Succeed())
 
 			err := reg.GenerateLandscape(landscapeOptions)
-			Expect(err).To(Equal(expectedErr))
+			Expect(errors.Is(err, expectedErr)).To(BeTrue())
 			Expect(mockComp1.generateLandscapeCalled).To(BeTrue())
 			Expect(mockComp2.generateLandscapeCalled).To(BeFalse())
 		})

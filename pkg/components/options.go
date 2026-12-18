@@ -20,6 +20,7 @@ import (
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 	generateoptions "github.com/gardener/gardener-landscape-kit/pkg/cmd/generate/options"
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 // RepositoryOptions contains repository-wide settings used before component paths are resolved.
@@ -155,7 +156,7 @@ func newOptions(opts *generateoptions.Options, fs afero.Afero, repoRoot, targetP
 		componentVector: componentVector,
 		repoRoot:        repoRoot,
 		targetPath:      targetPath,
-		filesystem:      fs,
+		filesystem:      files.WithWriteRoot(fs, repoRoot),
 		logger:          opts.Log,
 		mergeMode:       *opts.Config.MergeMode,
 	}
@@ -201,7 +202,7 @@ func readLocalComponentsFile(fs afero.Afero, log logr.Logger, filePath string) (
 	localComponentsFilePath := path.Join(filePath, utilscomponentvector.ComponentVectorFilename)
 	customBytes, err := fs.ReadFile(localComponentsFilePath)
 	if err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("failed to read local components.yaml file: %w", err)
+		return nil, fmt.Errorf("failed to read local components.yaml file %q: %w", localComponentsFilePath, err)
 	}
 	if len(customBytes) == 0 {
 		return nil, nil
@@ -209,7 +210,7 @@ func readLocalComponentsFile(fs afero.Afero, log logr.Logger, filePath string) (
 
 	obj := &utilscomponentvector.Components{}
 	if err := yaml.Unmarshal(customBytes, obj); err != nil {
-		return nil, fmt.Errorf("failed to parse local components.yaml file: %w", err)
+		return nil, fmt.Errorf("failed to parse local components.yaml file %q: %w", localComponentsFilePath, err)
 	}
 	if errList := utilscomponentvector.ValidateComponents(obj, false, field.NewPath("")); len(errList) > 0 {
 		return nil, fmt.Errorf("invalid local components.yaml file %q: %w", localComponentsFilePath, errList.ToAggregate())
