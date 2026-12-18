@@ -5,6 +5,7 @@
 package validation
 
 import (
+	"encoding/hex"
 	"net/url"
 	"path"
 	"slices"
@@ -12,6 +13,11 @@ import (
 
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/validation/field"
+	"ocm.software/open-component-model/bindings/go/descriptor/normalisation/algorithms"
+	jsonv1 "ocm.software/open-component-model/bindings/go/descriptor/normalisation/json/v1"
+	"ocm.software/open-component-model/bindings/go/descriptor/normalisation/json/v4alpha1"
+	"ocm.software/open-component-model/bindings/go/descriptor/normalisation/json/v4alpha2"
+	"ocm.software/open-component-model/bindings/go/descriptor/normalisation/json/v4alpha3"
 
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
 )
@@ -180,6 +186,34 @@ func validateOCMComponent(conf configv1alpha1.OCMComponent, fldPath *field.Path)
 	}
 	if strings.TrimSpace(conf.Version) == "" {
 		allErrs = append(allErrs, field.Required(fldPath.Child("version"), "component version is required in config file"))
+	}
+	if conf.Digest != nil {
+		allErrs = append(allErrs, validateOCMDigest(*conf.Digest, fldPath.Child("digest"))...)
+	}
+
+	return allErrs
+}
+
+// supportedNormalisationAlgorithms are the OCM normalisation algorithms a digest can be verified with, the default first.
+var supportedNormalisationAlgorithms = []string{
+	v4alpha3.Algorithm,
+	v4alpha2.Algorithm,
+	v4alpha1.Algorithm,
+	algorithms.LegacyV3,
+	jsonv1.Algorithm, //nolint:staticcheck // deprecated, but still valid for verifying legacy gardener/cc-utils digests
+}
+
+func validateOCMDigest(digest configv1alpha1.OCMDigest, fldPath *field.Path) field.ErrorList {
+	allErrs := field.ErrorList{}
+
+	if _, err := algorithms.Hash(digest.HashAlgorithm); err != nil {
+		allErrs = append(allErrs, field.NotSupported(fldPath.Child("hashAlgorithm"), digest.HashAlgorithm, []string{"SHA-256", "SHA-512"}))
+	}
+	if !slices.Contains(supportedNormalisationAlgorithms, digest.NormalisationAlgorithm) {
+		allErrs = append(allErrs, field.NotSupported(fldPath.Child("normalisationAlgorithm"), digest.NormalisationAlgorithm, supportedNormalisationAlgorithms))
+	}
+	if _, err := hex.DecodeString(digest.Value); err != nil || digest.Value == "" {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("value"), digest.Value, "must be a non-empty hex encoded digest"))
 	}
 
 	return allErrs

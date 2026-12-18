@@ -131,6 +131,23 @@ type OCMConfig struct {
 type OCMComponent struct {
 	Name    string `json:"name"`
 	Version string `json:"version"`
+	// Digest optionally pins the digest of the component descriptor.
+	// If set, resolution fails if the descriptor fetched from the repository does not match.
+	// +optional
+	Digest *OCMDigest `json:"digest,omitempty"`
+}
+
+// OCMDigest is the digest of a normalised OCM component descriptor.
+type OCMDigest struct {
+	// HashAlgorithm is the hash algorithm, either `SHA-256` or `SHA-512`.
+	HashAlgorithm string `json:"hashAlgorithm"`
+	// NormalisationAlgorithm is the OCM normalisation algorithm used to compute the digest.
+	// Supported: `jsonNormalisation/v4alpha3` (recommended, OCM default), `jsonNormalisation/v4alpha2`,
+	// `jsonNormalisation/v4alpha1`, `jsonNormalisation/v3` (legacy alias of v4alpha2) and
+	// `jsonNormalisation/v1` (legacy gardener/cc-utils format).
+	NormalisationAlgorithm string `json:"normalisationAlgorithm"`
+	// Value is the hex encoded digest.
+	Value string `json:"value"`
 }
 
 // String returns the string representation of the OCM component.

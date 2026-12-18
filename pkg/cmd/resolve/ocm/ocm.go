@@ -48,6 +48,8 @@ type Options struct {
 	Debug bool
 	// Workers is the number of concurrent workers to use for resolving OCM components.
 	Workers int
+	// RequireDigests fails resolution unless the root and all referenced components are verified by digest.
+	RequireDigests bool
 }
 
 // NewCommand creates a new cobra.Command for running gardener-landscape-kit resolve ocm.
@@ -110,6 +112,7 @@ func (o *Options) addFlags(fs *pflag.FlagSet) {
 	fs.StringVarP(&o.ConfigFilePath, "config", "c", o.ConfigFilePath, "Path to configuration file.")
 	fs.BoolVar(&o.Debug, "debug", false, "Enable debug output files like resources and imagevectors.")
 	fs.IntVar(&o.Workers, "workers", 10, "Number of concurrent workers to use for resolving OCM components.")
+	fs.BoolVar(&o.RequireDigests, "require-digests", false, "Fail unless the root component digest is configured and every referenced component is verified by a digest of its parent's component reference.")
 }
 
 func (o *Options) effectiveIntermediateOutputDir() string {
@@ -141,7 +144,7 @@ func run(_ context.Context, opts *Options) error {
 	if err := writeGitIgnoreFile(opts); err != nil {
 		return err
 	}
-	return ocm.ResolveOCMComponents(opts.Log, opts.Config, opts.TargetDirPath, outputDir, opts.Workers, opts.Debug)
+	return ocm.ResolveOCMComponents(opts.Log, opts.Config, opts.TargetDirPath, outputDir, opts.Workers, opts.Debug, opts.RequireDigests)
 }
 
 func writeGitIgnoreFile(opts *Options) error {

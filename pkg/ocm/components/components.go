@@ -6,7 +6,9 @@ package components
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 	"strings"
@@ -364,6 +366,7 @@ func (c *Components) GetGLKComponents(customComponents sets.Set[string], ignoreM
 
 	result := &utilscomponentvector.Components{}
 	foundNames := sets.New[string]()
+	versionsByName := map[string][]ComponentReference{}
 	for _, cref := range c.GetSortedComponents() {
 		ocmName, version, err := cref.ExtractNameAndVersion()
 		if err != nil {
@@ -383,6 +386,7 @@ func (c *Components) GetGLKComponents(customComponents sets.Set[string], ignoreM
 			}
 		}
 		if cv != nil {
+			versionsByName[ocmName] = append(versionsByName[ocmName], cref)
 			result.Components = append(result.Components, cv)
 			if err := c.addGLKComponentResources(cref, cv); err != nil {
 				return nil, fmt.Errorf("could not add component resources for component %s: %w", cref, err)
@@ -395,6 +399,10 @@ func (c *Components) GetGLKComponents(customComponents sets.Set[string], ignoreM
 			}
 			foundNames.Insert(ocmName)
 		}
+	}
+
+	if err := c.checkUniqueVersions(versionsByName); err != nil {
+		return nil, err
 	}
 
 	if !ignoreMissing {
@@ -495,6 +503,24 @@ func (c *Components) addGLKComponentsImageOverwrites(cref ComponentReference, cv
 		cv.ComponentImageVectorOverwrites = &componentsImageOverwrites
 	}
 	return nil
+}
+
+// checkUniqueVersions fails if a component resolves to more than one version, as components.yaml can only hold one
+// and a second version could be injected by any walked descriptor (e.g. via the extra component references label).
+func (c *Components) checkUniqueVersions(versionsByName map[string][]ComponentReference) error {
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(versionsByName)) {
+		crefs := versionsByName[name]
+		if len(crefs) < 2 {
+			continue
+		}
+		details := make([]string, 0, len(crefs))
+		for _, cref := range crefs {
+			details = append(details, fmt.Sprintf("%s (referenced by %v)", cref, c.GetDependents(cref)))
+		}
+		errs = append(errs, fmt.Errorf("component %s resolves to multiple versions: %s", name, strings.Join(details, ", ")))
+	}
+	return errors.Join(errs...)
 }
 
 // GetDependents returns all components that depend on the given component.

@@ -291,6 +291,19 @@ components:
 			Expect(cv).To(BeNil())
 		})
 
+		It("should fail when an override lists a component twice", func() {
+			overrideYAML := `
+components:
+  - name: component2
+    version: 2.100.0
+  - name: component2
+    version: 2.99.0
+`
+			cv, err := NewWithOverride([]byte(baseYAML), []byte(overrideYAML))
+			Expect(err).To(MatchError(ContainSubstring(`components[1].name: Duplicate value: "component2"`)))
+			Expect(cv).To(BeNil())
+		})
+
 		It("should fail when a new override entry has an empty version", func() {
 			overrideYAML := `
 components:
