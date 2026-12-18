@@ -1,3 +1,5 @@
 name: shoot-dns-service
 directory: $COMPONENTS_ROOT/gardener-extensions/shoot-dns-service
-componentRef: github.com/gardener/gardener-extension-shoot-dns-service
+componentRef:
+  name: github.com/gardener/gardener-extension-shoot-dns-service
+  minVersion: v1.96.0

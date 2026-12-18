@@ -64,6 +64,48 @@ components:
 > [!IMPORTANT]
 > The landscape-level `components.yaml` (if present) overrides the base-level file, which in turn overrides the built-in defaults.
 
+### Supported Component Versions
+
+Each built-in generator that references a component vector entry declares its supported versions in its embedded `pkg/components/**/meta.yaml`:
+
+```yaml
+name: gardener-operator
+directory: $COMPONENTS_ROOT/gardener/operator
+componentRef:
+  name: github.com/gardener/gardener
+  minVersion: v1.156.0
+  # minorVersionOffset: 3
+```
+
+These constraints are maintained with the component's implementation. `minVersion` records the minimum supported baseline and is required whenever `componentRef` is present.
+
+| Field | Meaning |
+|---|---|
+| `name` | Required name of the related component vector entry. |
+| `minVersion` | Required, inclusive lower bound. |
+| `maxVersion` | Optional, inclusive upper bound. Must be at least `minVersion`. |
+| `minorVersionOffset` | Optional positive integer, default `3`. Used only when `maxVersion` is absent. |
+
+`maxVersion` and `minorVersionOffset` are mutually exclusive. Without an explicit maximum, the exclusive upper bound is `major.(minMinor + offset).0`. For example:
+
+- `minVersion: v1.156.0` allows `>= 1.156.0` and `< 1.159.0`, including all patches of minor versions 156, 157, and 158.
+- Adding `minorVersionOffset: 1` allows `>= 1.156.0` and `< 1.157.0`.
+- Adding `maxVersion: v1.158.2` allows `>= 1.156.0` and `<= 1.158.2`.
+- Setting `minVersion` and `maxVersion` to the same version pins compatibility to that version.
+
+The derived range stays within the same major version. Comparisons use only SemVer's major, minor, and patch numbers for both bounds and the selected version. Pre-release and build metadata are ignored: `v0.10.0-dev` compares as `0.10.0`, while `v1.159.0-rc.1` is rejected by an upper bound of `< 1.159.0`. Non-version values such as `latest` or a bare `sha256:...` digest cannot be range-checked; keep a semantic component `version` and specify artifact digests in resource references.
+
+Both `generate base` and `generate landscape` validate all enabled, registered components against the merged target component vector before generating files or preparing migrations. The previously installed version is not checked against the new generator's supported range. Components without a `componentRef` (such as `github` and `garden-config`) and custom templates discovered through `component-name` files have no declared range to check.
+
+The existing `versionConfig.checkMode` controls compatibility violations as well as the GLK tool-version check:
+
+- **`Strict`** (default): missing, invalid, or out-of-range component versions stop generation. All affected enabled components are reported together, with their references, selected versions, and expected ranges where available.
+- **`Warning`**: log compatibility violations and continue generation. Rendering and migration errors can still stop the run.
+
+Invalid constraint declarations in `meta.yaml` fail when the component is loaded, regardless of `checkMode`.
+
+Maintainers should review the declared baseline and range when changing templates or qualifying new component versions. A test checks that every built-in component's range accepts the embedded default vector, so a default version update beyond the range requires an explicit compatibility review and metadata update. The default forward-looking minor window expresses expected compatibility; it does not imply every future version has already been tested.
+
 ### Local Component File
 
 Each generated component directory (`components/<component-dir>/`) can contain its own `components.yaml` file.

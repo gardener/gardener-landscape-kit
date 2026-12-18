@@ -1,3 +1,5 @@
 name: provider-aws
 directory: $COMPONENTS_ROOT/gardener-extensions/provider-aws
-componentRef: github.com/gardener/gardener-extension-provider-aws
+componentRef:
+  name: github.com/gardener/gardener-extension-provider-aws
+  minVersion: v1.76.2

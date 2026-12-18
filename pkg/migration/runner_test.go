@@ -63,8 +63,11 @@ func (o *fakeOptions) GetTargetPath() string                  { return o.targetP
 func (o *fakeOptions) GetFilesystem() afero.Afero             { return o.fs }
 func (o *fakeOptions) GetLogger() logr.Logger                 { return o.logger }
 func (o *fakeOptions) GetMergeMode() configv1alpha1.MergeMode { return "" }
-func (o *fakeOptions) GetComponentTargetDirectory() string    { return "" }
-func (o *fakeOptions) GetComponentRepositoryPath() string     { return "" }
+func (o *fakeOptions) GetVersionCheckMode() configv1alpha1.VersionCheckMode {
+	return configv1alpha1.VersionCheckModeStrict
+}
+func (o *fakeOptions) GetComponentTargetDirectory() string { return "" }
+func (o *fakeOptions) GetComponentRepositoryPath() string  { return "" }
 
 // fakeLandscapeOptions wraps fakeOptions and also implements components.LandscapeOptions.
 type fakeLandscapeOptions struct {

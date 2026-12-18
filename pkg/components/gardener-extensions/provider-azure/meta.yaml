@@ -1,3 +1,5 @@
 name: provider-azure
 directory: $COMPONENTS_ROOT/gardener-extensions/provider-azure
-componentRef: github.com/gardener/gardener-extension-provider-azure
+componentRef:
+  name: github.com/gardener/gardener-extension-provider-azure
+  minVersion: v1.66.0

@@ -38,6 +38,8 @@ type RepositoryOptions interface {
 	GetLogger() logr.Logger
 	// GetMergeMode returns the configured mode to solve merge conflicts.
 	GetMergeMode() configv1alpha1.MergeMode
+	// GetVersionCheckMode returns the configured component version check mode.
+	GetVersionCheckMode() configv1alpha1.VersionCheckMode
 }
 
 // LandscapeSettings contains repository-relative landscape information shared by resolution and generation.
@@ -82,12 +84,13 @@ type LandscapeOptions interface {
 }
 
 type options struct {
-	componentVector utilscomponentvector.Interface
-	repoRoot        string
-	targetPath      string
-	filesystem      afero.Afero
-	logger          logr.Logger
-	mergeMode       configv1alpha1.MergeMode
+	componentVector  utilscomponentvector.Interface
+	repoRoot         string
+	targetPath       string
+	filesystem       afero.Afero
+	logger           logr.Logger
+	mergeMode        configv1alpha1.MergeMode
+	versionCheckMode configv1alpha1.VersionCheckMode
 }
 
 // GetComponentsVector returns the component vector based on the given component dir.
@@ -132,6 +135,11 @@ func (o *options) GetMergeMode() configv1alpha1.MergeMode {
 	return o.mergeMode
 }
 
+// GetVersionCheckMode returns the configured component version check mode.
+func (o *options) GetVersionCheckMode() configv1alpha1.VersionCheckMode {
+	return o.versionCheckMode
+}
+
 // NewRepositoryOptions returns repository settings for `glk generate base`.
 //
 // opts.TargetDirPath is treated as the on-disk root of the base repository being generated into.
@@ -151,13 +159,18 @@ func NewRepositoryOptions(opts *generateoptions.Options, fs afero.Afero) (Reposi
 }
 
 func newOptions(opts *generateoptions.Options, fs afero.Afero, repoRoot, targetPath string, componentVector utilscomponentvector.Interface) *options {
+	checkMode := configv1alpha1.VersionCheckModeStrict
+	if opts.Config.VersionConfig != nil && opts.Config.VersionConfig.CheckMode != nil {
+		checkMode = *opts.Config.VersionConfig.CheckMode
+	}
 	return &options{
-		componentVector: componentVector,
-		repoRoot:        repoRoot,
-		targetPath:      targetPath,
-		filesystem:      fs,
-		logger:          opts.Log,
-		mergeMode:       *opts.Config.MergeMode,
+		componentVector:  componentVector,
+		repoRoot:         repoRoot,
+		targetPath:       targetPath,
+		filesystem:       fs,
+		logger:           opts.Log,
+		mergeMode:        *opts.Config.MergeMode,
+		versionCheckMode: checkMode,
 	}
 }
 
