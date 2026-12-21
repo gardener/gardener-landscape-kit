@@ -48,6 +48,24 @@ type MigrationEntry struct {
 	Package string `json:"package"`
 }
 
+// DefaultMinorVersionOffset is the number of minor versions to the exclusive upper bound.
+const DefaultMinorVersionOffset = int32(3)
+
+// ComponentRef declares the supported versions of a component in the component vector.
+type ComponentRef struct {
+	// Name is the referenced component name in the component vector.
+	Name string `json:"name"`
+	// MinVersion is the minimum supported version.
+	MinVersion string `json:"minVersion"`
+	// MaxVersion is the maximum supported version.
+	// It is mutually exclusive with MinorVersionOffset.
+	MaxVersion *string `json:"maxVersion,omitempty"`
+	// MinorVersionOffset derives an upper bound at major.(minor+offset).0
+	// from MinVersion. It defaults to three minor releases.
+	// It is mutually exclusive with MaxVersion.
+	MinorVersionOffset *int32 `json:"minorVersionOffset,omitempty"`
+}
+
 // Metadata contains metadata information for a component.
 type Metadata struct {
 	// Name is the component name.
@@ -55,7 +73,7 @@ type Metadata struct {
 	// Directory is rooted at exactly one of RepoRootPrefix, TargetDirPrefix, or ComponentsRootPrefix.
 	Directory string `json:"directory"`
 	// ComponentRef is the component reference to a component in the component vector.
-	ComponentRef *string `json:"componentRef,omitempty"`
+	ComponentRef *ComponentRef `json:"componentRef,omitempty"`
 	// Migrations lists the one-time migrations registered for this component.
 	Migrations []MigrationEntry `json:"migrations,omitempty"`
 }
@@ -72,6 +90,11 @@ func NewMetadata(yamlBytes []byte) (*Metadata, error) {
 	if metadata.Directory != "" {
 		if _, _, err := parseComponentDirectory(metadata.Directory); err != nil {
 			return nil, fmt.Errorf("invalid component directory: %w", err)
+		}
+	}
+	if metadata.ComponentRef != nil {
+		if _, err := metadata.ComponentRef.supportedVersions(); err != nil {
+			return nil, fmt.Errorf("invalid metadata for component %q: %w", metadata.Name, err)
 		}
 	}
 	return metadata, nil

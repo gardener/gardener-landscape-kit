@@ -1,3 +1,5 @@
 name: provider-alicloud
 directory: $COMPONENTS_ROOT/gardener-extensions/provider-alicloud
-componentRef: github.com/gardener/gardener-extension-provider-alicloud
+componentRef:
+  name: github.com/gardener/gardener-extension-provider-alicloud
+  minVersion: v1.76.0

@@ -1,3 +1,5 @@
 name: flux
 directory: $TARGET_DIR/flux
-componentRef: github.com/gardener/gardener-landscape-kit
+componentRef:
+  name: github.com/gardener/gardener-landscape-kit
+  minVersion: v0.10.0

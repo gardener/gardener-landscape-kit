@@ -1,3 +1,5 @@
 name: networking-cilium
 directory: $COMPONENTS_ROOT/gardener-extensions/networking-cilium
-componentRef: github.com/gardener/gardener-extension-networking-cilium
+componentRef:
+  name: github.com/gardener/gardener-extension-networking-cilium
+  minVersion: v1.50.0

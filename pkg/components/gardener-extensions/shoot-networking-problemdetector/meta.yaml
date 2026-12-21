@@ -1,3 +1,5 @@
 name: shoot-networking-problemdetector
 directory: $COMPONENTS_ROOT/gardener-extensions/shoot-networking-problemdetector
-componentRef: github.com/gardener/gardener-extension-shoot-networking-problemdetector
+componentRef:
+  name: github.com/gardener/gardener-extension-shoot-networking-problemdetector
+  minVersion: v0.35.0

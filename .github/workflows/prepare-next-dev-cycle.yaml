@@ -82,13 +82,13 @@ jobs:
           BRANCH="prepare-dev-cycle-${NEXT}"
           BASE="$(git rev-parse HEAD)"
           NEEDS_COMMIT=true
-          git add pkg/utils/version/VERSION componentvector/components.yaml
+          git add pkg/utils/version/VERSION componentvector/components.yaml pkg/components/flux/meta.yaml
           if git fetch origin "refs/heads/${BRANCH}"; then
             # Reuse a completed bump, or resume an unchanged base from this branch's history.
-            if git diff --cached --quiet FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml; then
+            if git diff --cached --quiet FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml pkg/components/flux/meta.yaml; then
               NEEDS_COMMIT=false
             elif git merge-base --is-ancestor FETCH_HEAD HEAD &&
-                 git diff --quiet HEAD FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml; then
+                 git diff --quiet HEAD FETCH_HEAD -- pkg/utils/version/VERSION componentvector/components.yaml pkg/components/flux/meta.yaml; then
               BASE="$(git rev-parse FETCH_HEAD)"
             else
               echo "::error::Branch ${BRANCH} neither matches the generated bump nor points to an unchanged ancestor base."
@@ -112,6 +112,7 @@ jobs:
           paths: |
             pkg/utils/version/VERSION
             componentvector/components.yaml
+            pkg/components/flux/meta.yaml
           message: 'Prepare next Dev Cycle `${{ steps.version.outputs.next }}`'
 
       - name: Open pull request

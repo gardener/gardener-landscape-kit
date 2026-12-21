@@ -1,3 +1,5 @@
 name: virtual-garden-access
 directory: $COMPONENTS_ROOT/gardener/virtual-garden-access
-componentRef: github.com/gardener/gardener
+componentRef:
+  name: github.com/gardener/gardener
+  minVersion: v1.156.0
