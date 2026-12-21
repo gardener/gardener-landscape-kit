@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	utilscomponentvector "github.com/gardener/gardener-landscape-kit/pkg/utils/componentvector"
+	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
 )
 
 // ComponentPaths contains the resolved paths used for one component's generation.
@@ -88,21 +89,10 @@ func parseComponentDirectory(raw string) (directory string, atRepoRoot bool, err
 	if relative == "" {
 		return "", false, fmt.Errorf("path after directory prefix must not be empty")
 	}
-	for _, segment := range strings.Split(relative, "/") {
-		if segment == "" || segment == "." || segment == ".." {
-			return "", false, fmt.Errorf("path %q contains an empty or traversal segment", relative)
-		}
-		for _, r := range segment {
-			if !isValidPathRune(r) {
-				return "", false, fmt.Errorf("path %q contains an invalid character", relative)
-			}
-		}
+	if err := files.ValidateRelativeDirectory(relative, false); err != nil {
+		return "", false, err
 	}
 	return path.Join(directory, relative), atRepoRoot, nil
-}
-
-func isValidPathRune(r rune) bool {
-	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-'
 }
 
 type componentOptions struct {

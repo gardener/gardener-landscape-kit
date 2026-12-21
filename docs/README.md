@@ -26,6 +26,7 @@ Learn about the fundamental concepts and architecture of GLK:
 Practical guides for working with GLK:
 
 - **[Component Versions](usage/versions.md)** - Managing component versions and component vector configuration
+- **[Component Configuration](usage/components.md)** - Enabling components, overriding output directories, and migrating existing files
 
 ### Working with OCM
 

@@ -40,6 +40,7 @@ _Appears in:_
 | Field | Description | Default | Validation |
 | --- | --- | --- | --- |
 | `name` _string_ | Name is the name of the component to enable. |  |  |
+| `targetDirectory` _string_ | TargetDirectory overrides the component's directory relative to components/ under the base or landscape target.<br />If empty, the default is used. Not supported for flux or github. |  | Optional: \{\} <br /> |
 
 
 #### DefaultVersionsUpdateStrategy
