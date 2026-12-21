@@ -4,8 +4,12 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
+set -euo pipefail
+
+FLUX_CLI="${FLUX_CLI:-flux}"
+
 flux() {
-  "$FLUX_CLI" "$@"
+  command "$FLUX_CLI" "$@"
 }
 
 echo "> Generating Flux components"
