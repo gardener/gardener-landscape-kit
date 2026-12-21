@@ -13,7 +13,7 @@ GOWORK=off go mod download -modfile "${MODFILE}" k8s.io/code-generator
 CODE_GEN_DIR=$(GOWORK=off go list -m -modfile "${MODFILE}" -f '{{.Dir}}' k8s.io/code-generator)
 source "${CODE_GEN_DIR}/kube_codegen.sh"
 
-PROJECT_ROOT=$(dirname $0)/..
+PROJECT_ROOT="$(dirname "${BASH_SOURCE[0]}")/.."
 
 echo "> Generating API groups"
 kube::codegen::gen_helpers \

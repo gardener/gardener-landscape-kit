@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 #
 # SPDX-FileCopyrightText: Contributors to the Gardener project
 #
@@ -8,13 +8,16 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
-mkdir -p "$(dirname $0)/../.github" "$(dirname $0)/../.github/ISSUE_TEMPLATE"
+SCRIPT_DIR="$(dirname "${BASH_SOURCE[0]}")"
 
-for file in `find "${GARDENER_HACK_DIR}"/../.github -name '*.md'`; do
-  cat "$file" |\
-    sed 's/operating Gardener/working with Gardener-Landscape-Kit/g' |\
-    sed 's/to the Gardener project/for Gardener-Landscape-Kit/g' |\
-    sed 's/to Gardener/to Gardener-Landscape-Kit/g' |\
-    sed 's/- Gardener version:/- Gardener version (if relevant):\n- Gardener-Landscape-Kit version:/g' \
-  > "$(dirname $0)/../.github/${file#*.github/}"
-done
+mkdir -p "${SCRIPT_DIR}/../.github" "${SCRIPT_DIR}/../.github/ISSUE_TEMPLATE"
+
+while IFS= read -r -d '' file; do
+  sed \
+    -e 's/operating Gardener/working with Gardener-Landscape-Kit/g' \
+    -e 's/to the Gardener project/for Gardener-Landscape-Kit/g' \
+    -e 's/to Gardener/to Gardener-Landscape-Kit/g' \
+    -e 's/- Gardener version:/- Gardener version (if relevant):\n- Gardener-Landscape-Kit version:/g' \
+    "$file" \
+    > "${SCRIPT_DIR}/../.github/${file#*.github/}"
+done < <(find "${GARDENER_HACK_DIR}/../.github" -name '*.md' -print0)

@@ -8,8 +8,8 @@ set -o nounset
 set -o pipefail
 set -o errexit
 
-source $GARDENER_HACK_DIR/ci-common.sh
-source $(dirname $0)/ci-common.sh
+source "${GARDENER_HACK_DIR}/ci-common.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/ci-common.sh"
 
 clamp_mss_to_pmtu
 
