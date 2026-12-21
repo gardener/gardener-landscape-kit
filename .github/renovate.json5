@@ -148,6 +148,14 @@ to `{{#if upgrade.newVersion}}{{upgrade.newVersion}}{{else}}{{upgrade.newValue}}
       enabled: true,
     },
     {
+      // GLK's own component vector entry and generator baselines are synced from VERSION by hack/sync-glk-version.sh.
+      matchManagers: ['custom.regex'],
+      matchDatasources: ['github-releases'],
+      matchFileNames: ['componentvector/components.yaml', 'pkg/components/**/meta.yaml'],
+      matchPackageNames: ['gardener/gardener-landscape-kit'],
+      enabled: false,
+    },
+    {
       // Groups all four controllers into one PR per Flux version bump; pinDigests also tracks same-tag distroless base refreshes.
       groupName: 'glk-flux-controllers',
       matchDatasources: ['docker'],
