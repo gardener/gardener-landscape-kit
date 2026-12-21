@@ -1,9 +1,9 @@
 name: GLK
-description: Run gardener-landscape-kit commands using the container image version from components.yaml
+description: Run gardener-landscape-kit commands using a digest-pinned container image from components.yaml or image-tag
 
 inputs:
   components-file:
-    description: Path to the GLK components.yaml (used when version is not set)
+    description: Path to the GLK components.yaml containing a digest-pinned OCI image reference (used when image-tag is not set)
     required: false
   commands:
     description: |
@@ -19,7 +19,7 @@ inputs:
     required: false
     default: europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit
   image-tag:
-    description: GLK version to use. Takes precedence over components-file when set.
+    description: Digest-pinned GLK version (tag@sha256:digest). Takes precedence over components-file when set.
     required: false
 
 runs:
@@ -32,7 +32,7 @@ runs:
       echo "::error::The GLK action must not run on pull_request_target because PR content could expose credentials. Use pull_request instead."
       exit 1
 
-  - name: Resolve GLK version
+  - name: Resolve pinned GLK version
     id: glk-version
     shell: bash
     env:
@@ -44,16 +44,22 @@ runs:
         version="${GLK_VERSION_INPUT}"
       elif [ -n "${GLK_COMPONENTS_FILE}" ]; then
         version=$(yq -e -r '.components[] | select(.name == "github.com/gardener/gardener-landscape-kit") | .version' "${GLK_COMPONENTS_FILE}")
+        if ! image_ref=$(yq -e -r '.components[] | select(.name == "github.com/gardener/gardener-landscape-kit") | .resources."gardener-landscape-kit".ociImage.ref' "${GLK_COMPONENTS_FILE}"); then
+          echo "Error: components-file must provide a digest-pinned resources.gardener-landscape-kit.ociImage.ref" >&2
+          exit 1
+        fi
+        digest="${image_ref##*@}"
+        if [[ "${image_ref}" != *":${version}@${digest}" ]]; then
+          echo "Error: GLK image reference must match component version ${version} and include a digest" >&2
+          exit 1
+        fi
+        version="${version}@${digest}"
       else
         echo "Error: either 'image-tag' or 'components-file' must be provided" >&2
         exit 1
       fi
-      if [ -z "${version}" ]; then
-        echo "Error: could not determine GLK version" >&2
-        exit 1
-      fi
-      if [[ ! "${version}" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._:@-]*$ ]]; then
-        echo "Error: GLK version must be a single value containing only supported image tag or digest characters" >&2
+      if [[ ! "${version}" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]*@sha256:[a-f0-9]{64}$ ]]; then
+        echo "Error: GLK image-tag must be pinned as tag@sha256:<64 lowercase hex characters>" >&2
         exit 1
       fi
       echo "Using GLK version: ${version}"
