@@ -33,7 +33,7 @@ services:
 
   docker-in-docker:
     container_name: glk-forgejo-dind
-    image: docker:29.10.2-dind@sha256:d29f030233d47ad2b60f7853bbcb7a1ac9af90763a2b024f94795799d299ca13
+    image: docker:29.10.2-dind@sha256:2e5afaf0dca61bfd7da2939d4d446772b9fdcd2f9da0d18a4613d4a454dfb30c
     # Copy the registry CA into the path Docker expects before starting dockerd. The colon in
     # "glk-registry.local.gardener.cloud:6001" prevents using a bind-mount directly to that path.
     command:
