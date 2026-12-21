@@ -8,4 +8,4 @@ set -o errexit
 set -o nounset
 set -o pipefail
 
-bash $GARDENER_HACK_DIR/sast.sh $@
+bash "$GARDENER_HACK_DIR/sast.sh" "$@"

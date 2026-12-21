@@ -62,6 +62,7 @@ tidy:
 format: $(GOIMPORTS) $(GOIMPORTSREVISER)
 	@bash $(GARDENER_HACK_DIR)/format.sh ./cmd ./pkg ./test ./hack/tools
 
+.PHONY: tools-for-generate
 tools-for-generate: $(CRD_REF_DOCS)
 	@go mod download
 
@@ -115,11 +116,11 @@ sast-report: $(GOSEC)
 
 .PHONY: test
 test:
-	@bash $(GARDENER_HACK_DIR)/test.sh ./cmd/... ./pkg/...
+	@bash $(GARDENER_HACK_DIR)/test.sh ./cmd/... ./pkg/... ./hack/...
 
 .PHONY: test-cov
 test-cov:
-	@bash $(GARDENER_HACK_DIR)/test-cover.sh ./cmd/... ./pkg/...
+	@bash $(GARDENER_HACK_DIR)/test-cover.sh ./cmd/... ./pkg/... ./hack/...
 
 .PHONY: test-clean
 test-clean:
@@ -169,7 +170,6 @@ cleanup-local-registry-ca:
 # E2E Tests                             #
 #########################################
 
-KIND_LOCAL_KUBECONFIG ?= $(REPO_ROOT)/dev/kind-glk-single-kubeconfig.yaml
 PARALLEL_E2E_TESTS    ?= 5
 
 ifndef ARTIFACTS

@@ -151,13 +151,13 @@ func (r *ocmComponentsResolver) writeAllImageVectors() error {
 	r.log.Info("Writing image vectors to directory", "dir", imagevectorDir)
 	for _, cref := range r.components.GetSortedComponents() {
 		images, err := r.components.GetImageVector(cref, r.cfg.OCM.OriginalRefs)
+		if err != nil {
+			return fmt.Errorf("failed to get image vector for component %s: %w", cref, err)
+		}
 		if len(images) == 0 {
 			continue
 		}
 		r.log.Info("Write image vector", "component", cref, "imageCount", len(images))
-		if err != nil {
-			return fmt.Errorf("failed get image vector for component %s: %w", cref, err)
-		}
 		if err := writeImageVector(imagevectorDir, cref, images); err != nil {
 			return fmt.Errorf("failed to write image vector for component %s: %w", cref, err)
 		}

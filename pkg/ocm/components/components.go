@@ -535,7 +535,7 @@ func (c *Components) getImageVector(cref ComponentReference, originalRef bool) (
 			if mappedName != "" {
 				img.Name = mappedName
 			}
-			imgOrginalRef := imgex.OriginalRef
+			imgOriginalRef := imgex.OriginalRef
 			if imgex.ReferencedComponent != nil {
 				name := imgex.Name
 				if imgex.ResourceID != nil {
@@ -547,7 +547,7 @@ func (c *Components) getImageVector(cref ComponentReference, originalRef bool) (
 					for _, img2 := range dep.ImageVector {
 						if img2.EffectiveResourceName() == name {
 							img = img2.ImageSource
-							imgOrginalRef = img2.OriginalRef
+							imgOriginalRef = img2.OriginalRef
 							img.Name = imgex.Name
 							img.TargetVersion = imgex.TargetVersion
 							found = true
@@ -568,10 +568,10 @@ func (c *Components) getImageVector(cref ComponentReference, originalRef bool) (
 			if img.Ref != nil && img.Repository != nil && img.Tag != nil {
 				img.Ref = nil // avoid duplication
 			}
-			if originalRef && imgOrginalRef != nil {
-				parts := strings.SplitN(*imgOrginalRef, ":", 2)
+			if originalRef && imgOriginalRef != nil {
+				parts := strings.SplitN(*imgOriginalRef, ":", 2)
 				if len(parts) != 2 {
-					return nil, fmt.Errorf("could not split original reference %s", *imgOrginalRef)
+					return nil, fmt.Errorf("could not split original reference %s", *imgOriginalRef)
 				}
 				img.Repository = &parts[0]
 				img.Tag = &parts[1]

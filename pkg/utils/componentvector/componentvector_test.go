@@ -356,13 +356,13 @@ components:
 			Expect(version).To(Equal("v1.134.1"))
 		})
 
-		It("should return an error when component is not exists", func() {
+		It("should return false when component does not exist", func() {
 			version, exists := cv.FindComponentVersion("non-existent-component")
 			Expect(exists).To(BeFalse())
 			Expect(version).To(Equal(""))
 		})
 
-		It("should return an error for empty component name", func() {
+		It("should return false for empty component name", func() {
 			version, exists := cv.FindComponentVersion("")
 			Expect(exists).To(BeFalse())
 			Expect(version).To(Equal(""))
@@ -615,13 +615,13 @@ components:
 			Expect(version).To(Equal("v1.134.1"))
 		})
 
-		It("should return an error when component is not exists", func() {
+		It("should return false when component does not exist", func() {
 			version, exists := cv.FindComponentVersion("non-existent-component")
 			Expect(exists).To(BeFalse())
 			Expect(version).To(Equal(""))
 		})
 
-		It("should return an error for empty component name", func() {
+		It("should return false for empty component name", func() {
 			version, exists := cv.FindComponentVersion("")
 			Expect(exists).To(BeFalse())
 			Expect(version).To(Equal(""))
