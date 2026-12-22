@@ -90,7 +90,7 @@ func (r *ocmComponentsResolver) resolve(ctx context.Context) error {
 		return err
 	}
 
-	r.log.Info(fmt.Sprintf("Component count: %d", r.components.ComponentsCount()))
+	r.log.Info("Resolved components", "count", r.components.ComponentsCount())
 	return nil
 }
 
@@ -151,13 +151,13 @@ func (r *ocmComponentsResolver) writeAllImageVectors() error {
 	r.log.Info("Writing image vectors to directory", "dir", imagevectorDir)
 	for _, cref := range r.components.GetSortedComponents() {
 		images, err := r.components.GetImageVector(cref, r.cfg.OCM.OriginalRefs)
+		if err != nil {
+			return fmt.Errorf("failed to get image vector for component %s: %w", cref, err)
+		}
 		if len(images) == 0 {
 			continue
 		}
 		r.log.Info("Write image vector", "component", cref, "imageCount", len(images))
-		if err != nil {
-			return fmt.Errorf("failed get image vector for component %s: %w", cref, err)
-		}
 		if err := writeImageVector(imagevectorDir, cref, images); err != nil {
 			return fmt.Errorf("failed to write image vector for component %s: %w", cref, err)
 		}
@@ -190,7 +190,7 @@ func (r *ocmComponentsResolver) writeComponentList() error {
 	if err := os.WriteFile(listFilename, []byte(listData), 0600); err != nil {
 		return fmt.Errorf("failed to write component list file %s: %w", listFilename, err)
 	}
-	r.log.Info(fmt.Sprintf("Wrote component list to %s", listFilename))
+	r.log.Info("Wrote component list", "file", listFilename)
 	return nil
 }
 
@@ -211,7 +211,7 @@ func (r *ocmComponentsResolver) writeLandscapeKitComponents() error {
 	if err := os.WriteFile(filename, data, 0600); err != nil {
 		return fmt.Errorf("failed to write components file %s: %w", filename, err)
 	}
-	r.log.Info(fmt.Sprintf("Wrote components file to %s", filename))
+	r.log.Info("Wrote components file", "file", filename)
 	return nil
 }
 

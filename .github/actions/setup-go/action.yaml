@@ -1,0 +1,19 @@
+name: Setup Go
+
+runs:
+  using: composite
+  steps:
+    - name: Read Go version from Makefile
+      id: go-version
+      shell: bash
+      run: |
+        set -euo pipefail
+        version="$(sed -nE 's/^export[[:space:]]+GOTOOLCHAIN[[:space:]]*[:?]?=[[:space:]]*go([^[:space:]]+).*/\1/p' Makefile)"
+        if [[ -z "${version}" ]]; then
+          echo "::error::Failed to extract Go version from GOTOOLCHAIN in Makefile"
+          exit 1
+        fi
+        echo "version=${version}" >> "${GITHUB_OUTPUT}"
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version: ${{ steps.go-version.outputs.version }}

@@ -106,7 +106,7 @@ my.private-github.com/gardener/my-gardener-extension
 glk resolve ocm -c landscapekitconfiguration.yaml --target-dir /path/to/landscape-or-base-repo
 ```
 
-4. Make use of the extracted resource information stored in the file `ocm-components.yaml`.
+4. Make use of the extracted resource information stored in the file `components.yaml`.
 
 If your component is a gardener extension, the `my-extension-deployment.yaml.tpl` may look like this:
 ```yaml

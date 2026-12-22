@@ -15,9 +15,9 @@
 The following dependencies have been updated:\n\
 {{#each upgrades as |upgrade|}}\n\
 - {{#if (equals upgrade.updateType 'digest')}}\
-`{{upgrade.depName}}:{{upgrade.currentValue}}` digest from `{{upgrade.currentDigest}}` to `{{upgrade.newDigest}}`.\
+`{{upgrade.depName}}:{{upgrade.currentValue}}` digest from `{{upgrade.currentDigestShort}}` to `{{upgrade.newDigestShort}}`.\
 {{else if (equals upgrade.updateType 'pinDigest')}}\
-`{{upgrade.depName}}:{{upgrade.currentValue}}` pinned to `{{upgrade.newDigest}}`.\
+`{{upgrade.depName}}:{{upgrade.currentValue}}` pinned to `{{upgrade.newDigestShort}}`.\
 {{else}}\
 `{{upgrade.depName}}` from `{{#if upgrade.currentVersion}}{{upgrade.currentVersion}}{{else}}{{upgrade.currentValue}}{{/if}}` \
 to `{{#if upgrade.newVersion}}{{upgrade.newVersion}}{{else}}{{upgrade.newValue}}{{/if}}`. \
@@ -192,6 +192,15 @@ to `{{#if upgrade.newVersion}}{{upgrade.newVersion}}{{else}}{{upgrade.newValue}}
       matchDatasources: ['docker'],
       matchPackageNames: ['/^ghcr\\.io\\/fluxcd\\/.+-controller$/'],
       enabled: false,
+    },
+    {
+      // Batch frequent gardener/cc-utils releases into a weekly automerged PR with a short bake window.
+      matchManagers: ['github-actions'],
+      matchPackageNames: ['gardener/cc-utils'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      schedule: ['before 6am on Monday'],
+      minimumReleaseAge: '3 days',
+      automerge: true,
     },
     // The following list of dependencies is updated by `make generate` and restricts updates to type `patch`.
     // DO NOT EDIT THIS SECTION MANUALLY.

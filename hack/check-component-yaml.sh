@@ -4,7 +4,7 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-set -e
+set -euo pipefail
 
 file="componentvector/components.yaml"
 
@@ -20,14 +20,14 @@ for i in $(seq 0 $((total - 1))); do
     # Check if sourceRepository exists
     if [ "$sourceRepo" == "null" ]; then
         echo "Error: Component '$name' is missing sourceRepository field"
-        ((errors++))
+        errors=$((errors + 1))
         continue
     fi
 
     # Check if it starts with https://
     if [[ ! "$sourceRepo" =~ ^https:// ]]; then
         echo "Error: Component '$name' has invalid sourceRepository: $sourceRepo"
-        ((errors++))
+        errors=$((errors + 1))
     fi
 done
 

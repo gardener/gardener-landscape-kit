@@ -1,13 +1,13 @@
 /hack/tools/bin
 /dev
 /output/
-/.idea/
 
 *.test
 *.coverprofile
 *.html
 .vscode
 .idea
+.claude
 .DS_Store
 *~
 

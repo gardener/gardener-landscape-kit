@@ -4,7 +4,13 @@
 #
 # SPDX-License-Identifier: Apache-2.0
 
-alias flux=$FLUX_CLI
+set -euo pipefail
+
+FLUX_CLI="${FLUX_CLI:-flux}"
+
+flux() {
+  command "$FLUX_CLI" "$@"
+}
 
 echo "> Generating Flux components"
 flux install \
@@ -37,7 +43,7 @@ flux create kustomization flux-system \
   --source GitRepository/flux-system \
   --export \
   | bash "$REPO_ROOT/hack/flux/flux-kustomization-template.sh" \
-  >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml \
+  >> "$REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml"
 
 # Some post processing is needed because the flux CLI does not accept template variables everywhere.
 
@@ -94,11 +100,11 @@ EOF
 # non-controller entries (e.g. flux-cli). We re-add the controller entries below, reusing any previously written
 # published rebuilt ref regardless of upstream tag changes.
 prev_sot=$(mktemp)
+ocm_resources_file=$(mktemp)
 trap 'rm -f "$prev_sot" "$ocm_resources_file"' EXIT
 GLK_INDEX=$GLK_INDEX yq '.components[env(GLK_INDEX)].imageVectorOverwrite.images' "$COMPONENTS" > "$prev_sot"
 GLK_INDEX=$GLK_INDEX yq -i --indent 2 -c '.components[env(GLK_INDEX)].imageVectorOverwrite.images = (.components[env(GLK_INDEX)].imageVectorOverwrite.images | map(select(.name == "flux-cli")))' "$COMPONENTS"
 
-ocm_resources_file=$(mktemp)
 echo "[]" > "$ocm_resources_file"
 
 # Add Flux controller images to both companion files.
@@ -147,7 +153,7 @@ resources_file=$ocm_resources_file yq -i '.resources = load(env(resources_file))
 yq -i '.resources head_comment="Generated from componentvector/components.yaml by hack/flux/flux-gotk-generate.sh."' "$OCM_BASE_COMPONENT"
 
 # Sync flux-cli version to GitHub Action definition in dev-setup, replacing whatever version is currently pinned there.
-FLUX_CLI_VERSION=$(yq -e '.components[0].imageVectorOverwrite.images[] | select(.name == "flux-cli") | .tag' $COMPONENTS)
+FLUX_CLI_VERSION=$(GLK_INDEX=$GLK_INDEX yq -e '.components[env(GLK_INDEX)].imageVectorOverwrite.images[] | select(.name == "flux-cli") | .tag' "$COMPONENTS")
 FLUX_CLI_VERSION=${FLUX_CLI_VERSION%%@*}
 WORKFLOW_FILE="$REPO_ROOT/dev-setup/git-repos/workflow-push-oci.yaml"
 sed -i -E "s|(fluxcd/flux2/action@).+|\1$FLUX_CLI_VERSION|g" "$WORKFLOW_FILE"

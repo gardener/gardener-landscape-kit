@@ -74,13 +74,13 @@ runs:
       set -euo pipefail
       glk_bin="${RUNNER_TEMP}/gardener-landscape-kit"
       container_id=$(docker create "${GLK_IMAGE}")
+      trap 'docker rm "${container_id}"' EXIT
       if docker cp "${container_id}:/gardener-landscape-kit" "${glk_bin}" 2>/dev/null; then
         echo "Extracted binary from /gardener-landscape-kit"
       else
         docker cp "${container_id}:/ko-app/gardener-landscape-kit" "${glk_bin}"
         echo "Extracted binary from /ko-app/gardener-landscape-kit"
       fi
-      docker rm "${container_id}"
       chmod +x "${glk_bin}"
       echo "bin=${glk_bin}" >> "$GITHUB_OUTPUT"
 
@@ -106,8 +106,8 @@ runs:
           command_number=$((command_number + 1))
 
           # Strip 'glk' prefix if present
-          if [[ "$line" =~ ^glk[[:space:]]+ ]]; then
-            line="${line#glk }"
+          if [[ "$line" =~ ^glk[[:space:]]+(.*)$ ]]; then
+            line="${BASH_REMATCH[1]}"
           fi
 
           echo "[$command_number] Executing: glk ${line}"

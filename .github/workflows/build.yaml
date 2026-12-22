@@ -54,9 +54,7 @@ jobs:
     steps:
       - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
       - uses: gardener/cc-utils/.github/actions/setup-git-identity@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: '1.27'
+      - uses: ./.github/actions/setup-go
       - name: run-verify
         shell: bash
         run: |
@@ -132,9 +130,7 @@ jobs:
     runs-on: ${{ matrix.args.runner }}
     steps:
       - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version: '1.27'
+      - uses: ./.github/actions/setup-go
       - name: import-release-commit
         if: ${{ inputs.commit-objects-artefact != '' }}
         uses: gardener/cc-utils/.github/actions/import-commit@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
@@ -149,7 +145,7 @@ jobs:
           os=${{ matrix.args.os }}
           arch=${{ matrix.args.arch }}
 
-          if [ ${os} == 'windows' ]; then
+          if [[ "${os}" == 'windows' ]]; then
             exe_suffix='.exe'
           else
             exe_suffix=''
@@ -161,25 +157,25 @@ jobs:
           outpath="${prefix}${platform_suffix}${exe_suffix}"
           archive="${prefix}${platform_suffix}${{ matrix.args.archive_suffix }}.archive"
 
-          GOOS=${os} \
-          GOARCH=${arch} \
-          BUILD_DATE=${{ needs.build-date.outputs.date }} \
+          GOOS="${os}" \
+          GOARCH="${arch}" \
+          BUILD_DATE="${{ needs.build-date.outputs.date }}" \
           BUILD_PACKAGES=./cmd/gardener-landscape-kit \
-          BUILD_OUTPUT_FILE=${outpath} \
+          BUILD_OUTPUT_FILE="${outpath}" \
             make build
 
           echo "built into ${outpath}"
 
           if ${{ matrix.args.os == 'windows' }}; then
             (
-              cd $(dirname ${outpath})
-              zip -j ${archive} $(basename ${outpath})
+              cd "$(dirname "${outpath}")"
+              zip -j "${archive}" "$(basename "${outpath}")"
             )
           else
-            tar cvzf ${archive} -C /tmp/blobs.d $(basename ${outpath})
+            tar cvzf "${archive}" -C /tmp/blobs.d "$(basename "${outpath}")"
           fi
 
-          unlink ${outpath}
+          rm -f "${outpath}"
       - uses: gardener/cc-utils/.github/actions/export-ocm-fragments@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
         with:
           blobs-directory: /tmp/blobs.d
