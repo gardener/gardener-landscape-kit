@@ -49,7 +49,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: gardener/cc-utils/.github/actions/oci-auth@e01baed8d4b7da23d1bdbfeaf8c42dae4e421ea6 # 1.2893.0
+      - uses: gardener/cc-utils/.github/actions/oci-auth@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
         with:
           oci-image-reference: ${{ needs.build.outputs.oci-reference }}
           gh-token: ${{ secrets.GITHUB_TOKEN }}
@@ -63,7 +63,7 @@ jobs:
           export image_ref="${GLK_IMAGE}@${digest}"
           printf '%s\n' "$OCM_RESOURCE" | yq '.access.imageReference = strenv(image_ref)' > "$RUNNER_TEMP/glk-image-resource.yaml"
       - name: Export pinned image resource
-        uses: gardener/cc-utils/.github/actions/export-ocm-fragments@e01baed8d4b7da23d1bdbfeaf8c42dae4e421ea6 # 1.2893.0
+        uses: gardener/cc-utils/.github/actions/export-ocm-fragments@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
         with:
           ocm-resources-file: ${{ runner.temp }}/glk-image-resource.yaml
 
