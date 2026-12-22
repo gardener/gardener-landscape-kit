@@ -18,7 +18,7 @@ spec:
     {{- end }}
   secretRef:
     name: flux-system
-  url: {{ .source_url }}
+  url: {{ .source_url | quote }}
 {{- else if eq .sourceKind "OCIRepository" }}
 ---
 apiVersion: source.toolkit.fluxcd.io/v1
@@ -39,7 +39,7 @@ spec:
     {{- end }}
   secretRef:
     name: flux-system
-  url: {{ .source_url }}
+  url: {{ .source_url | quote }}
 {{- end }}
 ---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
