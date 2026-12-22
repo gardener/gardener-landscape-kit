@@ -40,6 +40,13 @@ When GLK loads a component descriptor in `AddComponentDependencies`, it processe
 
 Extra references behave like plain dependencies — they do **not** carry an `imageSource`, an alias, or a `LocalName`. If the same component is also declared as a regular `componentReferences` entry, the regular entry wins and the extra reference is silently merged into it.
 
+## Security considerations
+
+The label is not covered by the OCM signature or normalisation, so it can be changed without changing the digest of the descriptor, and no parent holds a digest for the components it lists.
+Extra references are therefore **not covered by [digest verification](digest-verification.md)**.
+Run `resolve ocm` with `--require-digests` to reject components that are reached only through this label.
+Note that this also rejects legitimate extra references, so the flag cannot be combined with them.
+
 ## Where this is wired up
 
 - The label name is declared as `LabelExtraComponentReferences` in [`pkg/ocm/components/const.go`](../../../pkg/ocm/components/const.go).

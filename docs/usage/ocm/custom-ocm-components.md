@@ -19,6 +19,7 @@ GLK needs two steps to extract and use the information from the OCM component de
 1. The command `glk resolve ocm` walks all referenced component descriptors starting from the given root in the GLK configuration file at `.ocm.rootComponent`. It tries to fetch the component descriptors from any of the specified OCI repositories at `.ocm.repositories` and extracts the versions and image vector overrides for all GLK components and all custom OCM components found in the landscape directory tree.
 
    - The extracted information is written to `components.yaml` in the provided landscape (or base) directory.
+   - A custom component must resolve to exactly one version, and can be covered by [digest verification](digest-verification.md) like any other component.
 2. The command `glk generate [base|landscape]` generates the Flux kustomizations for its active components and additionally renders templates for custom OCM components.
 
 ### OCI Registry Authentication

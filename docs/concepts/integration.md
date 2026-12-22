@@ -96,6 +96,8 @@ GLK operations should be triggered based on specific events in the repository li
 
 **Why it matters**: The `resolve ocm` command reads OCM component descriptors and extracts critical information like versions and image overwrites. This data is then used by subsequent `generate` commands to render manifests with the correct versions and configurations. See [Components](../usage/ocm/components.md) for details on the extracted data structure.
 
+**Recommendation**: Pin the root component by digest in the GLK configuration and run the command with `--require-digests` in automation, so that swapped or outdated descriptors in the registry are detected before they reach `components.yaml`. See [Digest Verification](../usage/ocm/digest-verification.md).
+
 #### Base Generation: `gardener-landscape-kit generate base`
 
 **Purpose**: Generates core landscape manifests that are common across multiple landscapes.
