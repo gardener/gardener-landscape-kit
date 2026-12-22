@@ -295,6 +295,45 @@ var _ = Describe("Flux Component Generation", func() {
 				Entry("GitRepository commit", v1alpha1.KindGitRepository, "commit", func(r *v1alpha1.SourceRef, v string) { r.Commit = &v }),
 				Entry("OCIRepository tag", v1alpha1.KindOCIRepository, "tag", func(r *v1alpha1.SourceRef, v string) { r.Tag = &v }),
 			)
+
+			DescribeTable("should keep source URL payloads literal without injecting YAML documents during generation and merge", func(sourceKind v1alpha1.SourceKind) {
+				payloads := []string{
+					"https://example.org/repo\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: injected\n---\npadding: true",
+					"https://example.org/repo\r\n---\nkind: Secret",
+					`https://example.org/repo # comment: "quoted"`,
+					"https://example.org/repo\u2028---\u2029kind: Secret",
+				}
+
+				for _, payload := range payloads {
+					fs = afero.Afero{Fs: afero.NewMemMapFs()}
+					config.Repositories.Landscape.Kind = sourceKind
+					config.Repositories.Landscape.URL = payload
+					config.Repositories.Landscape.Ref = v1alpha1.SourceRef{Tag: new("v1.0.0")}
+					opts = buildOpts()
+
+					component, err := NewComponent()
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
+
+					gotkData, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-sync.yaml")
+					Expect(err).NotTo(HaveOccurred())
+
+					decoder := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(gotkData), 4096)
+					var sourceDoc, kustomizationDoc map[string]any
+					Expect(decoder.Decode(&sourceDoc)).To(Succeed())
+					Expect(decoder.Decode(&kustomizationDoc)).To(Succeed())
+					var extra any
+					Expect(decoder.Decode(&extra)).To(MatchError(io.EOF))
+
+					Expect(sourceDoc["kind"]).To(Equal(string(sourceKind)))
+					Expect(kustomizationDoc["kind"]).To(Equal("Kustomization"))
+					Expect(sourceDoc["spec"].(map[string]any)["url"]).To(Equal(payload))
+				}
+			},
+				Entry("GitRepository", v1alpha1.KindGitRepository),
+				Entry("OCIRepository", v1alpha1.KindOCIRepository),
+			)
 		})
 
 		Context("GOTK Components Manifest", func() {
