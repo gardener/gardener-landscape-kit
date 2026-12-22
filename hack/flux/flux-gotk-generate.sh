@@ -12,6 +12,22 @@ flux() {
   command "$FLUX_CLI" "$@"
 }
 
+replace_source_ref() {
+  awk '
+    /^    tag: <ref>$/ {
+      print "    {{- if .source_ref.commit }}"
+      print "    commit: {{ .source_ref.commit | quote }}"
+      print "    {{- else if .source_ref.tag }}"
+      print "    tag: {{ .source_ref.tag | quote }}"
+      print "    {{- else }}"
+      print "    branch: {{ .source_ref.branch | quote }}"
+      print "    {{- end }}"
+      next
+    }
+    { print }
+  '
+}
+
 echo "> Generating Flux components"
 flux install \
   --export \
@@ -28,6 +44,7 @@ flux create source git flux-system \
   --secret-ref flux-system --url "https://github.com/<org>/<repo>" \
   --recurse-submodules \
   --export \
+  | replace_source_ref \
   >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 echo "{{- else if eq .sourceKind \"OCIRepository\" }}" >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 flux create source oci flux-system \
@@ -35,6 +52,7 @@ flux create source oci flux-system \
   --secret-ref flux-system --url "https://github.com/<org>/<repo>" \
   --interval=5m \
   --export \
+  | replace_source_ref \
   >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 echo "{{- end }}" >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 flux create kustomization flux-system \
@@ -49,9 +67,6 @@ flux create kustomization flux-system \
 
 ## Replace URL placeholder with Helm template variables
 sed -i 's|https://github.com/<org>/<repo>|{{ .source_url }}|g' $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
-
-## Replace ref placeholder
-sed -i 's|tag\:\s<ref>|{{ .source_ref }}|g' $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 
 ## Add comment for recurseSubmodules
 sed -i -e 's/recurseSubmodules: true/recurseSubmodules: true # required if Git submodules are used, e.g. to include the base repo in the landscape repo./g' \

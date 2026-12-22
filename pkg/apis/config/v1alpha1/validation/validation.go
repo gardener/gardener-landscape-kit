@@ -6,8 +6,10 @@ package validation
 
 import (
 	"encoding/hex"
+	"fmt"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -156,16 +158,22 @@ func validateComponentsFiles(paths []string, fldPath *field.Path) field.ErrorLis
 func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
 
-	if ref.Branch != nil && strings.TrimSpace(*ref.Branch) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("branch"), *ref.Branch, "branch must not be empty"))
+	if ref.Branch != nil {
+		if err := validateSourceRefValue("branch", *ref.Branch); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("branch"), *ref.Branch, err.Error()))
+		}
 	}
 
-	if ref.Tag != nil && strings.TrimSpace(*ref.Tag) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("tag"), *ref.Tag, "tag must not be empty"))
+	if ref.Tag != nil {
+		if err := validateSourceRefValue("tag", *ref.Tag); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("tag"), *ref.Tag, err.Error()))
+		}
 	}
 
-	if ref.Commit != nil && strings.TrimSpace(*ref.Commit) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, "commit SHA must not be empty"))
+	if ref.Commit != nil {
+		if err := validateSourceRefValue("commit", *ref.Commit); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, err.Error()))
+		}
 	}
 
 	if ref.Branch == nil && ref.Tag == nil && ref.Commit == nil {
@@ -173,6 +181,32 @@ func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field
 	}
 
 	return allErrs
+}
+
+var (
+	sourceRefNameRegex = regexp.MustCompile(`^[A-Za-z0-9_+]([A-Za-z0-9._/+-]*[A-Za-z0-9_+-])?$`)
+	commitSHARegex     = regexp.MustCompile(`^[0-9a-fA-F]+$`)
+)
+
+func validateSourceRefValue(key, value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("%s must not be empty", key)
+	}
+
+	switch key {
+	case "commit":
+		if !commitSHARegex.MatchString(value) {
+			return fmt.Errorf("commit SHA must contain only hexadecimal characters")
+		}
+		return nil
+	case "branch", "tag":
+		if !sourceRefNameRegex.MatchString(value) || strings.Contains(value, "..") || strings.Contains(value, "//") {
+			return fmt.Errorf("%s must be a valid single-line reference without whitespace or YAML-significant characters", key)
+		}
+		return nil
+	default:
+		return fmt.Errorf("unsupported reference field %q", key)
+	}
 }
 
 // ValidateOCMConfig validates the given OCMConfig.

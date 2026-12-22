@@ -66,16 +66,16 @@ func (c *component) GenerateLandscape(_ components.Context, options components.L
 
 func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions) error {
 	ref := opts.GetLandscapeRef()
-	var repoRef string
+	sourceRef := map[string]string{}
 	switch {
 	case ref.Commit != nil:
-		repoRef = "commit: " + *ref.Commit
+		sourceRef["commit"] = *ref.Commit
 	case ref.Tag != nil:
-		repoRef = "tag: " + *ref.Tag
+		sourceRef["tag"] = *ref.Tag
 	case ref.Branch != nil:
-		repoRef = "branch: " + *ref.Branch
+		sourceRef["branch"] = *ref.Branch
 	default:
-		repoRef = "branch: main"
+		sourceRef["branch"] = "main"
 	}
 
 	directory := opts.GetComponentTargetDirectory()
@@ -89,7 +89,7 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 	values := utils.MergeMaps(cvValues, map[string]any{
 		"sourceKind":      opts.GetSourceKind(),
 		"source_url":      opts.GetLandscapeURL(),
-		"source_ref":      repoRef,
+		"source_ref":      sourceRef,
 		"flux_path":       fluxPath,
 		"components_path": path.Join(opts.GetRelativeLandscapePath(), components.DirName),
 	})

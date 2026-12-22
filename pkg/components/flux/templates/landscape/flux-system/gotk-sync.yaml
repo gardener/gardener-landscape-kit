@@ -9,7 +9,13 @@ spec:
   interval: 1m0s
   recurseSubmodules: true # required if Git submodules are used, e.g. to include the base repo in the landscape repo.
   ref:
-    {{ .source_ref }}
+    {{- if .source_ref.commit }}
+    commit: {{ .source_ref.commit | quote }}
+    {{- else if .source_ref.tag }}
+    tag: {{ .source_ref.tag | quote }}
+    {{- else }}
+    branch: {{ .source_ref.branch | quote }}
+    {{- end }}
   secretRef:
     name: flux-system
   url: {{ .source_url }}
@@ -24,7 +30,13 @@ spec:
   interval: 5m0s
   provider: generic
   ref:
-    {{ .source_ref }}
+    {{- if .source_ref.commit }}
+    commit: {{ .source_ref.commit | quote }}
+    {{- else if .source_ref.tag }}
+    tag: {{ .source_ref.tag | quote }}
+    {{- else }}
+    branch: {{ .source_ref.branch | quote }}
+    {{- end }}
   secretRef:
     name: flux-system
   url: {{ .source_url }}
