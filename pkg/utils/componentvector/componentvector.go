@@ -101,6 +101,10 @@ func MergeAndValidateComponents(base Interface, overrides ...*Components) (Inter
 		if override == nil || len(override.Components) == 0 {
 			continue
 		}
+		// Duplicates would otherwise silently collapse to the last entry.
+		if errList := validateUniqueComponentNames(override, field.NewPath("")); len(errList) > 0 {
+			return nil, fmt.Errorf("invalid override component vector: %w", errList.ToAggregate())
+		}
 		overrideComponents := newComponents(override)
 		result = mergeComponents(result, overrideComponents)
 	}

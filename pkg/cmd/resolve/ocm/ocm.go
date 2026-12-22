@@ -16,8 +16,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	"k8s.io/apimachinery/pkg/util/validation/field"
 
 	configv1alpha1 "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1"
+	configv1alpha1validation "github.com/gardener/gardener-landscape-kit/pkg/apis/config/v1alpha1/validation"
 	"github.com/gardener/gardener-landscape-kit/pkg/cmd"
 	"github.com/gardener/gardener-landscape-kit/pkg/ocm"
 	"github.com/gardener/gardener-landscape-kit/pkg/utils/files"
@@ -48,6 +50,8 @@ type Options struct {
 	Debug bool
 	// Workers is the number of concurrent workers to use for resolving OCM components.
 	Workers int
+	// RequireDigests fails resolution unless the root and all referenced components are verified by digest.
+	RequireDigests bool
 }
 
 // NewCommand creates a new cobra.Command for running gardener-landscape-kit resolve ocm.
@@ -102,6 +106,10 @@ func (o *Options) validate() error {
 		return fmt.Errorf("OCM configuration is required")
 	}
 
+	if errs := configv1alpha1validation.ValidateOCMConfig(o.Config.OCM, field.NewPath("ocm")); len(errs) > 0 {
+		return fmt.Errorf("invalid configuration: %v", errs.ToAggregate())
+	}
+
 	return nil
 }
 
@@ -110,6 +118,7 @@ func (o *Options) addFlags(fs *pflag.FlagSet) {
 	fs.StringVarP(&o.ConfigFilePath, "config", "c", o.ConfigFilePath, "Path to configuration file.")
 	fs.BoolVar(&o.Debug, "debug", false, "Enable debug output files like resources and imagevectors.")
 	fs.IntVar(&o.Workers, "workers", 10, "Number of concurrent workers to use for resolving OCM components.")
+	fs.BoolVar(&o.RequireDigests, "require-digests", false, "Fail unless the root component digest is configured and every referenced component is verified by a digest of its parent's component reference.")
 }
 
 func (o *Options) effectiveIntermediateOutputDir() string {
@@ -141,7 +150,7 @@ func run(_ context.Context, opts *Options) error {
 	if err := writeGitIgnoreFile(opts); err != nil {
 		return err
 	}
-	return ocm.ResolveOCMComponents(opts.Log, opts.Config, opts.TargetDirPath, outputDir, opts.Workers, opts.Debug)
+	return ocm.ResolveOCMComponents(opts.Log, opts.Config, opts.TargetDirPath, outputDir, opts.Workers, opts.Debug, opts.RequireDigests)
 }
 
 func writeGitIgnoreFile(opts *Options) error {

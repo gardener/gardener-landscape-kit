@@ -6,6 +6,11 @@ kind: LandscapeKitConfiguration
 #   rootComponent:
 #     name: <component-name>
 #     version: <component-version>
+#     # optional: pin the descriptor digest (logged by `glk resolve ocm` if unset)
+#     digest:
+#       hashAlgorithm: SHA-256
+#       normalisationAlgorithm: jsonNormalisation/v4alpha3
+#       value: <hex-digest>
 #   originalRefs: true
 #   ignoreMissingComponents: false
 # repositories:
