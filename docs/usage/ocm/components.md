@@ -28,4 +28,7 @@ For each component, `components.yaml` contains these fields:
   ```
 - `componentImageVectorOverwrites` contains the image vector overwrite images deployed by subcomponents. This is not relevant for most components. Notable exception is the Gardener operator.
 
+A component can only appear once in `components.yaml`: if it resolves to more than one version, `resolve ocm` fails and lists the versions and the components referencing them.
+To make sure the resolved descriptors are the intended ones, see [Digest Verification](digest-verification.md).
+
 For more details about the extracted data, see the `ComponentVector` struct in the package [`pkg/utils/componentvector`](../../../pkg/utils/componentvector/types.go).

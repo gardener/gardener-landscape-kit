@@ -124,6 +124,10 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 		if err != nil {
 			return nil, fmt.Errorf("failed to find component version %s: %w", cref, err)
 		}
+		// A registry could serve a descriptor claiming another identity (e.g. the root's) to bypass digest checks.
+		if actual := components.ComponentReferenceFromNameAndVersion(result.Descriptor.Component.Name, result.Descriptor.Component.Version); actual != cref {
+			return nil, fmt.Errorf("fetched descriptor for %s has unexpected component identity %s", cref, actual)
+		}
 		r.log.Info("Processing component", "component", cref)
 		if cref == rootComponentReference {
 			if err := r.verifyRootDigest(result.Descriptor); err != nil {
@@ -166,7 +170,7 @@ func (r *ocmComponentsResolver) walkComponents(ctx context.Context) error {
 }
 
 // verifyRootDigest checks the root descriptor against the configured digest, if any.
-// It always logs the actual digest, so that it can be copied into the configuration.
+// It logs the actual digest if unpinned, so that it can be copied into the configuration.
 func (r *ocmComponentsResolver) verifyRootDigest(descriptor *runtime.Descriptor) error {
 	pinned := r.cfg.OCM.RootComponent.Digest
 	if pinned == nil && r.requireDigests {
