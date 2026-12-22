@@ -54,9 +54,7 @@ jobs:
     steps:
       - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
       - uses: gardener/cc-utils/.github/actions/setup-git-identity@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
+      - uses: ./.github/actions/setup-go
       - name: run-verify
         shell: bash
         run: |
@@ -132,9 +130,7 @@ jobs:
     runs-on: ${{ matrix.args.runner }}
     steps:
       - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
-        with:
-          go-version-file: go.mod
+      - uses: ./.github/actions/setup-go
       - name: import-release-commit
         if: ${{ inputs.commit-objects-artefact != '' }}
         uses: gardener/cc-utils/.github/actions/import-commit@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
