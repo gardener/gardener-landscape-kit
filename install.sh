@@ -12,7 +12,7 @@ set -o pipefail
 #
 # Usage:
 #   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/gardener/gardener-landscape-kit/HEAD/install.sh)"
-#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/gardener/gardener-landscape-kit/HEAD/install.sh)" -- --version v0.6.0
+#   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/gardener/gardener-landscape-kit/HEAD/install.sh)" -- --version v0.9.2
 #   /bin/bash -c "$(curl -fsSL ...)" -- --components-file path/to/component-descriptor.yaml --install-dir ~/.local/bin
 #   /bin/bash -c "$(curl -fsSL ...)" -- --components-file-dir ~/.cache/glk
 #
@@ -37,6 +37,7 @@ COMPONENTS_FILE="${COMPONENTS_FILE:-}"
 COMPONENTS_FILE_DIR="${COMPONENTS_FILE_DIR:-}"
 INSTALL_DIR="${INSTALL_DIR:-${HOME}/.glk/bin}"
 CREATE_SYMLINK=true
+RELEASE_JSON_TMP=""
 COMPONENTS_TMP=""
 ARCHIVE_TMP=""
 EXTRACT_TMP=""
@@ -52,6 +53,7 @@ usage() {
 }
 
 cleanup() {
+  [[ -z "$RELEASE_JSON_TMP" ]] || rm -f "$RELEASE_JSON_TMP"
   [[ -z "$COMPONENTS_TMP" ]] || rm -f "$COMPONENTS_TMP"
   [[ -z "$ARCHIVE_TMP" ]] || rm -f "$ARCHIVE_TMP"
   [[ -z "$EXTRACT_TMP" ]] || rm -rf "$EXTRACT_TMP"
@@ -87,11 +89,11 @@ compute_sha256() {
 }
 
 verify_sha256() {
-  local file="$1" expected="$2"
+  local file="$1" expected="$2" label="${3:-downloaded archive}"
   local actual
   actual="$(compute_sha256 "$file")"
   if [[ "$actual" != "$expected" ]]; then
-    die "SHA-256 digest mismatch for downloaded archive: expected '${expected}', got '${actual}'."
+    die "SHA-256 digest mismatch for ${label}: expected '${expected}', got '${actual}'."
   fi
 }
 
@@ -104,6 +106,164 @@ download() {
   else
     die "Neither curl nor wget found. Install one and retry."
   fi
+}
+
+download_github_api() {
+  local url="$1" dest="$2"
+  local token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+  if command -v curl &>/dev/null; then
+    if [[ -n "$token" ]]; then
+      curl -fsSL \
+        -H "Accept: application/vnd.github+json" \
+        -H "X-GitHub-Api-Version: 2022-11-28" \
+        -H "Authorization: Bearer ${token}" \
+        -o "$dest" "$url"
+    else
+      curl -fsSL \
+        -H "Accept: application/vnd.github+json" \
+        -H "X-GitHub-Api-Version: 2022-11-28" \
+        -o "$dest" "$url"
+    fi
+  elif command -v wget &>/dev/null; then
+    if [[ -n "$token" ]]; then
+      wget -q \
+        --header="Accept: application/vnd.github+json" \
+        --header="X-GitHub-Api-Version: 2022-11-28" \
+        --header="Authorization: Bearer ${token}" \
+        -O "$dest" "$url"
+    else
+      wget -q \
+        --header="Accept: application/vnd.github+json" \
+        --header="X-GitHub-Api-Version: 2022-11-28" \
+        -O "$dest" "$url"
+    fi
+  else
+    die "Neither curl nor wget found. Install one and retry."
+  fi
+}
+
+parse_release_metadata() {
+  local json_file="$1"
+  local meta=""
+
+  if command -v jq >/dev/null 2>&1; then
+    meta="$(jq -r \
+      '[(.tag_name // ""), (if .immutable == true then "true" else "false" end), (if .draft == false then "false" else "true" end)] | join(" ")' \
+      "$json_file")" || die "Failed to parse GitHub release metadata."
+  elif command -v yq >/dev/null 2>&1; then
+    meta="$(yq -r \
+      '(.tag_name // "") + " " + (if (.immutable == true and (.immutable | tag) == "!!bool") then "true" else "false" end) + " " + (if (.draft == false and (.draft | tag) == "!!bool") then "false" else "true" end)' \
+      "$json_file")" || die "Failed to parse GitHub release metadata."
+  elif command -v python3 >/dev/null 2>&1; then
+    meta="$(python3 -c '
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+if not isinstance(data, dict):
+    sys.exit(1)
+tag = data.get("tag_name") if isinstance(data.get("tag_name"), str) else ""
+immutable = "true" if data.get("immutable") is True else "false"
+draft = "false" if data.get("draft") is False else "true"
+print(f"{tag} {immutable} {draft}")
+' "$json_file")" || die "Failed to parse GitHub release metadata."
+  else
+    die "No JSON parser found (tried jq, yq, python3) to verify GitHub release immutability. Install one and retry."
+  fi
+
+  local line_count=0 first_line="" line
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    line_count=$((line_count + 1))
+    [[ "$line_count" -eq 1 ]] && first_line="$line"
+  done <<< "$meta"
+  [[ "$line_count" -eq 1 ]] || die "Malformed GitHub release metadata."
+
+  local tag="" immutable="" draft="" extra=""
+  IFS=' ' read -r tag immutable draft extra <<< "$first_line"
+  [[ -z "$extra" ]] || die "Malformed GitHub release metadata."
+
+  RELEASE_TAG="$tag"
+  RELEASE_IMMUTABLE="$immutable"
+  RELEASE_DRAFT="$draft"
+}
+
+get_release_asset_digest() {
+  local json_file="$1" asset_name="$2"
+  local matches=""
+
+  if command -v jq >/dev/null 2>&1; then
+    matches="$(jq -r --arg name "$asset_name" \
+      '.assets[]? | select(.name == $name) | .digest // ""' \
+      "$json_file")" || die "Failed to parse GitHub release assets."
+  elif command -v yq >/dev/null 2>&1; then
+    matches="$(yq -r \
+      ".assets[] | select(.name == \"${asset_name}\") | .digest // \"\"" \
+      "$json_file")" || die "Failed to parse GitHub release assets."
+  elif command -v python3 >/dev/null 2>&1; then
+    matches="$(python3 -c '
+import json, sys
+with open(sys.argv[1], "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+if not isinstance(data, dict):
+    sys.exit(1)
+assets = data.get("assets")
+if not isinstance(assets, list):
+    sys.exit(0)
+for asset in assets:
+    if isinstance(asset, dict) and asset.get("name") == sys.argv[2]:
+        digest = asset.get("digest")
+        print(digest if isinstance(digest, str) else "")
+' "$json_file" "$asset_name")" || die "Failed to parse GitHub release assets."
+  else
+    die "No JSON parser found (tried jq, yq, python3) to inspect GitHub release assets. Install one and retry."
+  fi
+
+  local match_count=0 digest="" line
+  while IFS= read -r line; do
+    [[ -n "$line" ]] || continue
+    match_count=$((match_count + 1))
+    [[ "$match_count" -eq 1 ]] && digest="$line"
+  done <<< "$matches"
+
+  if [[ "$match_count" -eq 0 ]]; then
+    return 1
+  fi
+  if [[ "$match_count" -gt 1 ]]; then
+    die "Found multiple GitHub release assets named '${asset_name}'."
+  fi
+  validate_sha256_digest "$digest" \
+    || die "Missing or invalid SHA-256 digest '${digest}' for GitHub release asset '${asset_name}'."
+
+  RELEASE_ASSET_DIGEST="$digest"
+  return 0
+}
+
+fetch_and_verify_immutable_release() {
+  local api_url="$1" expected_tag="$2" description="$3"
+  RELEASE_JSON_TMP="$(mktemp)"
+
+  log "Verifying GitHub release immutability for ${description} ..."
+  download_github_api "$api_url" "$RELEASE_JSON_TMP" \
+    || die "Could not fetch GitHub release metadata for ${description}. Set GH_TOKEN/GITHUB_TOKEN if hitting GitHub API rate limits."
+
+  RELEASE_TAG=""
+  RELEASE_IMMUTABLE=""
+  RELEASE_DRAFT=""
+  parse_release_metadata "$RELEASE_JSON_TMP"
+
+  validate_version "$RELEASE_TAG" \
+    || die "Invalid release tag '${RELEASE_TAG}' returned by GitHub API."
+  if [[ -n "$expected_tag" && "$RELEASE_TAG" != "$expected_tag" ]]; then
+    die "GitHub release tag '${RELEASE_TAG}' does not match expected version '${expected_tag}'."
+  fi
+  if [[ "$RELEASE_DRAFT" != "false" ]]; then
+    die "GitHub release '${RELEASE_TAG}' is a draft release. Refusing to install."
+  fi
+  if [[ "$RELEASE_IMMUTABLE" != "true" ]]; then
+    die "GitHub release '${RELEASE_TAG}' is not immutable. Refusing to install from a mutable release."
+  fi
+
+  log "Verified immutable GitHub release: ${RELEASE_TAG}"
 }
 
 # ── argument parsing ──────────────────────────────────────────────────────────
@@ -145,15 +305,15 @@ if [[ -n "$RELEASE_VERSION" ]]; then
   [[ -z "$COMPONENTS_FILE" ]] \
     || die "--version and --components-file cannot be used together."
   validate_version "$RELEASE_VERSION" \
-    || die "Invalid version '${RELEASE_VERSION}'. Expected a release tag such as v0.6.0."
+    || die "Invalid version '${RELEASE_VERSION}'. Expected a release tag such as v0.9.2."
 fi
 
 if [[ -z "$COMPONENTS_FILE" ]]; then
   if [[ -n "$RELEASE_VERSION" ]]; then
-    DESCRIPTOR_URL="https://github.com/${GITHUB_REPO}/releases/download/${RELEASE_VERSION}/component-descriptor.yaml"
+    RELEASE_API_URL="https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${RELEASE_VERSION}"
     RELEASE_DESCRIPTION="release ${RELEASE_VERSION}"
   else
-    DESCRIPTOR_URL="https://github.com/${GITHUB_REPO}/releases/latest/download/component-descriptor.yaml"
+    RELEASE_API_URL="https://api.github.com/repos/${GITHUB_REPO}/releases/latest"
     RELEASE_DESCRIPTION="the latest release"
   fi
 
@@ -169,9 +329,19 @@ if [[ -z "$COMPONENTS_FILE" ]]; then
     COMPONENTS_FILE="$COMPONENTS_TMP"
   fi
 
-  log "Downloading component descriptor for ${RELEASE_DESCRIPTION} ..."
+  fetch_and_verify_immutable_release "$RELEASE_API_URL" "$RELEASE_VERSION" "$RELEASE_DESCRIPTION"
+  RELEASE_VERSION="$RELEASE_TAG"
+
+  RELEASE_ASSET_DIGEST=""
+  get_release_asset_digest "$RELEASE_JSON_TMP" "component-descriptor.yaml" \
+    || die "Could not find asset 'component-descriptor.yaml' in immutable GitHub release '${RELEASE_TAG}'."
+  DESCRIPTOR_DIGEST="$RELEASE_ASSET_DIGEST"
+
+  DESCRIPTOR_URL="https://github.com/${GITHUB_REPO}/releases/download/${RELEASE_TAG}/component-descriptor.yaml"
+  log "Downloading component descriptor for release ${RELEASE_TAG} ..."
   download "$DESCRIPTOR_URL" "$COMPONENTS_TMP" \
-    || die "Could not download component-descriptor.yaml for ${RELEASE_DESCRIPTION}."
+    || die "Could not download component-descriptor.yaml for release ${RELEASE_TAG}."
+  verify_sha256 "$COMPONENTS_TMP" "$DESCRIPTOR_DIGEST" "component-descriptor.yaml"
 
   if [[ -n "$COMPONENTS_FILE_DIR" ]]; then
     mv -f "$COMPONENTS_TMP" "$COMPONENTS_FILE" \
@@ -411,13 +581,34 @@ ASSET_NAME="${BINARY_NAME}-${OS}-${ARCH}"
 log "Found GLK version: ${VERSION} (${EXPECTED_DIGEST})"
 log "Platform: ${OS}/${ARCH} → asset '${ASSET_NAME}'"
 
-# ── resolve download URL ──────────────────────────────────────────────────────
+# ── verify release immutability & cross-check archive digest ─────────────────
+
+if [[ -z "$RELEASE_JSON_TMP" ]]; then
+  fetch_and_verify_immutable_release \
+    "https://api.github.com/repos/${GITHUB_REPO}/releases/tags/${VERSION}" \
+    "$VERSION" \
+    "release ${VERSION}"
+fi
 
 if [[ "$OS" == "windows" ]]; then
   ARCHIVE_SUFFIX=".zip"
 else
   ARCHIVE_SUFFIX=".tar.gz"
 fi
+
+verify_release_asset_digest() {
+  local asset_filename="$1" expected="$2"
+  RELEASE_ASSET_DIGEST=""
+  get_release_asset_digest "$RELEASE_JSON_TMP" "$asset_filename" \
+    || die "Asset '${asset_filename}' not found in immutable GitHub release '${VERSION}'."
+  if [[ "$RELEASE_ASSET_DIGEST" != "$expected" ]]; then
+    die "Asset digest mismatch for '${asset_filename}' in release '${VERSION}': component descriptor has '${expected}', GitHub release has '${RELEASE_ASSET_DIGEST}'."
+  fi
+}
+
+verify_release_asset_digest "${ASSET_NAME}${ARCHIVE_SUFFIX}" "$EXPECTED_DIGEST"
+
+# ── resolve download URL ──────────────────────────────────────────────────────
 
 DOWNLOAD_URL="https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/${ASSET_NAME}${ARCHIVE_SUFFIX}"
 
@@ -460,13 +651,14 @@ else
 
   log "Downloading ${DOWNLOAD_URL} ..."
   if ! download "$DOWNLOAD_URL" "$ARCHIVE_TMP"; then
-    # On darwin/arm64, older releases may only ship amd64 — fall back via Rosetta
+    # On darwin/arm64, fall back to amd64 via Rosetta if arm64 download fails
     if [[ "$OS" == "darwin" && "$ARCH" == "arm64" ]]; then
       log "arm64 asset not found, falling back to amd64 (runs via Rosetta 2)."
       ARCH="amd64"
       resolve_executable_resource "$COMPONENTS_FILE" "$OS" "$ARCH" \
         || die "Could not find executable resource for '${BINARY_NAME}' (${OS}/${ARCH}) in '$COMPONENTS_FILE'."
       ASSET_NAME="${BINARY_NAME}-${OS}-${ARCH}"
+      verify_release_asset_digest "${ASSET_NAME}${ARCHIVE_SUFFIX}" "$EXPECTED_DIGEST"
       DOWNLOAD_URL="https://github.com/${GITHUB_REPO}/releases/download/${VERSION}/${ASSET_NAME}${ARCHIVE_SUFFIX}"
       VERSIONED_BINARY="${INSTALL_DIR}/${ASSET_NAME}-${VERSION}-${EXPECTED_DIGEST#sha256:}"
       if [[ -f "$VERSIONED_BINARY" ]]; then
@@ -482,7 +674,7 @@ else
 
   if [[ ! -f "$VERSIONED_BINARY" ]]; then
     log "Verifying SHA-256 digest (${EXPECTED_DIGEST}) ..."
-    verify_sha256 "$ARCHIVE_TMP" "$EXPECTED_DIGEST"
+    verify_sha256 "$ARCHIVE_TMP" "$EXPECTED_DIGEST" "downloaded archive"
 
     if [[ "$OS" == "windows" ]]; then
       INNER_BINARY="${BINARY_NAME}-${OS}-${ARCH}.exe"
