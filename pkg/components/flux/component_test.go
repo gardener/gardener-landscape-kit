@@ -363,10 +363,10 @@ var _ = Describe("Flux Component Generation", func() {
 
 				// The source of truth references GLK-rebuilt distroless images, not the upstream ghcr.io/fluxcd ones.
 				const glkFluxRepoPrefix = "europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/"
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "source-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "kustomize-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "helm-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "notification-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "source-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "kustomize-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "helm-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "notification-controller:v"))
 
 				// The generated manifest must not leak the upstream Alpine-based image refs.
 				Expect(content).NotTo(ContainSubstring("image: ghcr.io/fluxcd/"))
@@ -390,7 +390,7 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
 				data, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-components.yaml")
 				Expect(err).NotTo(HaveOccurred())
-				Expect(string(data)).To(ContainSubstring("image: local.registry/flux/source-controller:v9.9.9"))
+				Expect(string(data)).To(ContainSubstring("image: \"local.registry/flux/source-controller:v9.9.9\""))
 			})
 
 			It("should use overridden images from the component vector imageVectorOverwrite", func() {
@@ -416,10 +416,10 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(err).NotTo(HaveOccurred())
 				content := string(data)
 
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/source-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/kustomize-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/helm-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/notification-controller:v9.9.9"))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/source-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/kustomize-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/helm-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/notification-controller:v9.9.9\""))
 
 				Expect(content).NotTo(ContainSubstring("ghcr.io/fluxcd"))
 			})
@@ -457,10 +457,10 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(err).NotTo(HaveOccurred())
 				content := string(data)
 
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "source-controller:v1.10.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "kustomize-controller:v1.10.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "helm-controller:v1.7.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "notification-controller:v1.10.0-glk.a1b2c3d" + digest))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "source-controller:v1.10.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "kustomize-controller:v1.10.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "helm-controller:v1.7.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "notification-controller:v1.10.0-glk.a1b2c3d" + digest + "\""))
 
 				// Every rendered controller image must carry a digest pin — no bare tag may slip through.
 				for _, line := range strings.Split(content, "\n") {

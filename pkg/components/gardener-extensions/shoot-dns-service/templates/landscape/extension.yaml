@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.shootDnsServiceAdmissionRuntime.helmChart.ref }}
+            ref: {{ .resources.shootDnsServiceAdmissionRuntime.helmChart.ref | quote }}
       {{- if .resources.shootDnsServiceAdmissionRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.shootDnsServiceAdmissionRuntime.helmChart.imageMap.gardenerExtensionAdmissionShootDnsService | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.shootDnsServiceAdmissionApplication.helmChart.ref }}
+            ref: {{ .resources.shootDnsServiceAdmissionApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.shootDnsService.helmChart.ref }}
+          ref: {{ .resources.shootDnsService.helmChart.ref | quote }}
       {{- if (or .resources.shootDnsService.helmChart.imageMap .imageVectorOverwrite) }}
       values:
         {{- if .resources.shootDnsService.helmChart.imageMap }}

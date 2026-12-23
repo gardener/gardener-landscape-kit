@@ -94,7 +94,7 @@ func (c *component) getTemplateValues(opts components.Options) (map[string]any, 
 		return nil, fmt.Errorf("failed to get template values from component vector: %w", err)
 	}
 	if len(cv.Resources) == 0 {
-		values["repository"] = "europe-docker.pkg.dev/gardener-project/releases/charts/gardener/operator"
+		values["source_url"] = "oci://europe-docker.pkg.dev/gardener-project/releases/charts/gardener/operator"
 		values["ref"] = versionRefTemplateValue(cv.Version)
 		return values, nil
 	}
@@ -104,7 +104,7 @@ func (c *component) getTemplateValues(opts components.Options) (map[string]any, 
 		return nil, fmt.Errorf("failed to get operator Helm chart repository/tag from component vector: %w", err)
 	}
 
-	values["repository"] = repository
+	values["source_url"] = "oci://" + repository
 	values["ref"] = versionRefTemplateValue(version)
 	return values, nil
 }

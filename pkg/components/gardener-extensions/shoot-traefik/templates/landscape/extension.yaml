@@ -7,7 +7,7 @@ spec:
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.shootTraefik.helmChart.ref }}
+          ref: {{ .resources.shootTraefik.helmChart.ref | quote }}
       {{- if (or .resources.shootTraefik.helmChart.imageMap .imageVectorOverwrite) }}
       runtimeClusterValues:
         {{- if .resources.shootTraefik.helmChart.imageMap }}

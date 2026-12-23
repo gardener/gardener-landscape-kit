@@ -150,7 +150,7 @@ while IFS= read -r image; do
     yq -i --indent 2 -c '.components[env(GLK_INDEX)].imageVectorOverwrite.images += [{"name": env(controller), "repository": env(glk_repo), "tag": env(glk_tag)}]' "$COMPONENTS"
 
   # The gotk-components.yaml template references images by camelCase key (e.g. {{ .images.sourceController.ref }}).
-  sed -i "s|image: ${upstream_repo}:${upstream_tag}|image: {{ .images.${resource_key}.ref }}|g" "$GOTK"
+  sed -i "s|image: ${upstream_repo}:${upstream_tag}|image: {{ .images.${resource_key}.ref \| quote }}|g" "$GOTK"
 done < <(grep -oP "(?<=image: )ghcr\.io/fluxcd/[^\s]+" "$GOTK" | sort -u)
 
 # Add all gardener-landscape-kit resources from componentvector/components.yaml (the source of truth, i.e. the

@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionGcpRuntime.helmChart.ref }}
+            ref: {{ .resources.admissionGcpRuntime.helmChart.ref | quote }}
       {{- if .resources.admissionGcpRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.admissionGcpRuntime.helmChart.imageMap.gardenerExtensionAdmissionGcp | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionGcpApplication.helmChart.ref }}
+            ref: {{ .resources.admissionGcpApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.providerGcp.helmChart.ref }}
+          ref: {{ .resources.providerGcp.helmChart.ref | quote }}
       {{- if (or .resources.providerGcp.helmChart.imageMap .imageVectorOverwrite) }}
       runtimeClusterValues:
         {{- if .resources.providerGcp.helmChart.imageMap }}
