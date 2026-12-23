@@ -6,7 +6,9 @@ package validation_test
 
 import (
 	"fmt"
+	"strings"
 
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
@@ -376,6 +378,339 @@ var _ = Describe("Validation", func() {
 							"Type":  Equal(field.ErrorTypeInvalid),
 							"Field": Equal("repositories.landscape.ref.commit"),
 						}))))
+				})
+			})
+
+			Context("Landscape Repository Refs", func() {
+				const (
+					validGitURL = "https://github.com/gardener/gardener-landscape-kit"
+					validOCIURL = "oci://registry.example.com/landscape"
+					validSHA256 = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+					validSHA384 = "sha384:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+					validSHA512 = "sha512:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+				)
+
+				validateLandscape := func(landscape *v1alpha1.LandscapeRepositoryConfig) field.ErrorList {
+					conf := &v1alpha1.LandscapeKitConfiguration{
+						Repositories: &v1alpha1.RepositoriesConfig{
+							Base:      &v1alpha1.BaseRepositoryConfig{Target: "base"},
+							Landscape: landscape,
+						},
+					}
+					return ValidateLandscapeKitConfiguration(conf)
+				}
+
+				It("should reject setting both gitRepositoryRef and ociRepositoryRef", func() {
+					errList := validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+						URL:              validGitURL,
+						GitRepositoryRef: &sourcev1.GitRepositoryRef{Branch: "main"},
+						OCIRepositoryRef: &sourcev1.OCIRepositoryRef{Tag: "v1.0.0"},
+						BaseLink:         "base",
+						Target:           "landscape",
+					})
+					Expect(errList).To(ConsistOf(
+						PointTo(MatchFields(IgnoreExtras, Fields{
+							"Type":  Equal(field.ErrorTypeForbidden),
+							"Field": Equal("repositories.landscape"),
+						})),
+					))
+				})
+
+				It("should reject gitRepositoryRef with an oci URL", func() {
+					errList := validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+						URL:              validOCIURL,
+						GitRepositoryRef: &sourcev1.GitRepositoryRef{Branch: "main"},
+						BaseLink:         "base",
+						Target:           "landscape",
+					})
+					Expect(errList).To(ConsistOf(
+						PointTo(MatchFields(IgnoreExtras, Fields{
+							"Type":  Equal(field.ErrorTypeInvalid),
+							"Field": Equal("repositories.landscape.url"),
+						})),
+					))
+				})
+
+				It("should reject ociRepositoryRef with an https URL", func() {
+					errList := validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+						URL:              validGitURL,
+						OCIRepositoryRef: &sourcev1.OCIRepositoryRef{Tag: "v1.0.0"},
+						BaseLink:         "base",
+						Target:           "landscape",
+					})
+					Expect(errList).To(ConsistOf(
+						PointTo(MatchFields(IgnoreExtras, Fields{
+							"Type":  Equal(field.ErrorTypeInvalid),
+							"Field": Equal("repositories.landscape.url"),
+						})),
+					))
+				})
+
+				Context("GitRepositoryRef", func() {
+					testGitRef := func(ref *sourcev1.GitRepositoryRef) field.ErrorList {
+						return validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+							URL:              validGitURL,
+							GitRepositoryRef: ref,
+							BaseLink:         "base",
+							Target:           "landscape",
+						})
+					}
+
+					It("should pass with valid git refs", func() {
+						for _, ref := range []*sourcev1.GitRepositoryRef{
+							{Branch: "main"},
+							{Branch: "release/v1.10"},
+							{Branch: "feat/my_branch-1.0"},
+							{Tag: "v1.0.0"},
+							{Tag: "v1.0.0-rc.1+build.123"},
+							{SemVer: ">=1.0.0 <2.0.0"},
+							{SemVer: "^1.2.3"},
+							{SemVer: "~1.2.3"},
+							{SemVer: "1.x"},
+							{SemVer: "*"},
+							{SemVer: ">=1.0.0, <2.0.0"},
+							{SemVer: "1.0.0 - 2.0.0"},
+							{SemVer: ">=1.0.0 || <0.5.0"},
+							{Name: "refs/heads/main"},
+							{Name: "refs/tags/v0.1.0"},
+							{Name: "refs/pull/420/head"},
+							{Name: "refs/merge-requests/1/head"},
+							{Commit: "abc123def456"},
+							{Commit: "0123456789ABCDEF"},
+							{Branch: "main", Commit: "abc123def456"},
+						} {
+							Expect(testGitRef(ref)).To(BeEmpty(), fmt.Sprintf("Git ref %+v should be valid", ref))
+						}
+					})
+
+					It("should fail with an empty gitRepositoryRef", func() {
+						Expect(testGitRef(&sourcev1.GitRepositoryRef{})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeRequired),
+								"Field": Equal("repositories.landscape.gitRepositoryRef"),
+							})),
+						))
+					})
+
+					It("should fail with whitespace-only fields", func() {
+						for _, tc := range []struct {
+							ref   *sourcev1.GitRepositoryRef
+							field string
+						}{
+							{&sourcev1.GitRepositoryRef{Branch: "   "}, "repositories.landscape.gitRepositoryRef.branch"},
+							{&sourcev1.GitRepositoryRef{Tag: "   "}, "repositories.landscape.gitRepositoryRef.tag"},
+							{&sourcev1.GitRepositoryRef{SemVer: "   "}, "repositories.landscape.gitRepositoryRef.semver"},
+							{&sourcev1.GitRepositoryRef{Name: "   "}, "repositories.landscape.gitRepositoryRef.name"},
+							{&sourcev1.GitRepositoryRef{Commit: "   "}, "repositories.landscape.gitRepositoryRef.commit"},
+						} {
+							Expect(testGitRef(tc.ref)).To(ConsistOf(
+								PointTo(MatchFields(IgnoreExtras, Fields{
+									"Type":  Equal(field.ErrorTypeInvalid),
+									"Field": Equal(tc.field),
+								})),
+							))
+						}
+					})
+
+					DescribeTable("should reject unsafe or malformed git ref values", func(payload string) {
+						for _, tc := range []struct {
+							ref   *sourcev1.GitRepositoryRef
+							field string
+						}{
+							{&sourcev1.GitRepositoryRef{Branch: payload}, "repositories.landscape.gitRepositoryRef.branch"},
+							{&sourcev1.GitRepositoryRef{Tag: payload}, "repositories.landscape.gitRepositoryRef.tag"},
+							{&sourcev1.GitRepositoryRef{SemVer: payload}, "repositories.landscape.gitRepositoryRef.semver"},
+							{&sourcev1.GitRepositoryRef{Name: payload}, "repositories.landscape.gitRepositoryRef.name"},
+							{&sourcev1.GitRepositoryRef{Commit: payload}, "repositories.landscape.gitRepositoryRef.commit"},
+						} {
+							Expect(testGitRef(tc.ref)).To(ConsistOf(
+								PointTo(MatchFields(IgnoreExtras, Fields{
+									"Type":  Equal(field.ErrorTypeInvalid),
+									"Field": Equal(tc.field),
+								})),
+							))
+						}
+					},
+						Entry("YAML document injection via LF", "v1.0.0\n---\nkind: ClusterRoleBinding"),
+						Entry("YAML document injection via CRLF", "v1.0.0\r\n---\nkind: Secret"),
+						Entry("Unicode NEL", "v1.0.0\u0085injected"),
+						Entry("Unicode line separator", "v1.0.0\u2028---\u2028kind: Secret"),
+						Entry("Unicode paragraph separator", "v1.0.0\u2029injected"),
+						Entry("NUL byte", "v1.0.0\x00"),
+						Entry("tab character", "v1.0.0\tbad"),
+						Entry("YAML comment", "v1.0.0 #comment"),
+						Entry("YAML mapping colon", "v1.0.0: injected"),
+						Entry("double quotes", `v1.0.0"injected"`),
+						Entry("single quotes", "v1.0.0'injected'"),
+						Entry("backslash", `v1.0.0\injected`),
+						Entry("YAML flow mapping", "{v1.0.0}"),
+						Entry("YAML flow sequence", "[v1.0.0]"),
+						Entry("leading dash / document separator", "---"),
+						Entry("parent traversal", "release/.."),
+						Entry("double slash", "release//v1"),
+						Entry("leading slash", "/main"),
+						Entry("trailing slash", "main/"),
+						Entry("leading dot", ".hidden"),
+						Entry("trailing dot", "v1.0.0."),
+					)
+
+					It("should reject non-hexadecimal commit SHAs", func() {
+						Expect(testGitRef(&sourcev1.GitRepositoryRef{Commit: "v1.0.0"})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeInvalid),
+								"Field": Equal("repositories.landscape.gitRepositoryRef.commit"),
+							})),
+						))
+					})
+
+					It("should reject invalid semver expressions", func() {
+						Expect(testGitRef(&sourcev1.GitRepositoryRef{SemVer: "not-a-semver"})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeInvalid),
+								"Field": Equal("repositories.landscape.gitRepositoryRef.semver"),
+							})),
+						))
+					})
+				})
+
+				Context("OCIRepositoryRef", func() {
+					testOCIRef := func(ref *sourcev1.OCIRepositoryRef) field.ErrorList {
+						return validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+							URL:              validOCIURL,
+							OCIRepositoryRef: ref,
+							BaseLink:         "base",
+							Target:           "landscape",
+						})
+					}
+
+					It("should pass with valid OCI refs", func() {
+						for _, ref := range []*sourcev1.OCIRepositoryRef{
+							{Tag: "v1.0.0"},
+							{Tag: "latest"},
+							{Tag: "v1.0.0-rc.1"},
+							{Tag: "_dev_build.1"},
+							{Tag: strings.Repeat("a", 128)},
+							{Digest: validSHA256},
+							{Digest: validSHA384},
+							{Digest: validSHA512},
+							{SemVer: ">=1.0.0 <2.0.0"},
+							{SemVer: "^1.2.3"},
+							{SemVer: "1.x", SemverFilter: `^v[0-9]+\.[0-9]+\.[0-9]+$`},
+							{SemVer: ">=1.0.0", SemverFilter: `.*-alpine$`},
+						} {
+							Expect(testOCIRef(ref)).To(BeEmpty(), fmt.Sprintf("OCI ref %+v should be valid", ref))
+						}
+					})
+
+					It("should fail with an empty ociRepositoryRef", func() {
+						Expect(testOCIRef(&sourcev1.OCIRepositoryRef{})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeRequired),
+								"Field": Equal("repositories.landscape.ociRepositoryRef"),
+							})),
+						))
+					})
+
+					It("should reject '+' in OCI tags", func() {
+						Expect(testOCIRef(&sourcev1.OCIRepositoryRef{Tag: "v1.0.0-rc.1+build.123"})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeInvalid),
+								"Field": Equal("repositories.landscape.ociRepositoryRef.tag"),
+							})),
+						))
+					})
+
+					It("should reject OCI tags exceeding 128 characters", func() {
+						Expect(testOCIRef(&sourcev1.OCIRepositoryRef{Tag: strings.Repeat("a", 129)})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeInvalid),
+								"Field": Equal("repositories.landscape.ociRepositoryRef.tag"),
+							})),
+						))
+					})
+
+					It("should reject invalid OCI digests", func() {
+						for _, badDigest := range []string{
+							"   ",
+							"sha256:short",
+							"sha256:" + strings.Repeat("A", 64),
+							"md5:0123456789abcdef0123456789abcdef",
+							"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+							validSHA256 + "\n---\nkind: Secret",
+						} {
+							Expect(testOCIRef(&sourcev1.OCIRepositoryRef{Digest: badDigest})).To(ConsistOf(
+								PointTo(MatchFields(IgnoreExtras, Fields{
+									"Type":  Equal(field.ErrorTypeInvalid),
+									"Field": Equal("repositories.landscape.ociRepositoryRef.digest"),
+								})),
+							), fmt.Sprintf("OCI digest %q should be invalid", badDigest))
+						}
+					})
+
+					It("should reject semverFilter without semver", func() {
+						Expect(testOCIRef(&sourcev1.OCIRepositoryRef{Tag: "v1.0.0", SemverFilter: "^v.*$"})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeForbidden),
+								"Field": Equal("repositories.landscape.ociRepositoryRef.semverFilter"),
+							})),
+						))
+					})
+
+					It("should reject invalid semverFilter regex or control characters", func() {
+						for _, badFilter := range []string{
+							"   ",
+							"[unclosed",
+							"^v.*\n---\nkind: Secret",
+							"^v.*\r\n---\nkind: Secret",
+							"^v.*\u0085injected",
+							"^v.*\u2028kind: Secret",
+							"^v.*\u2029kind: Secret",
+							"^v.*\x00",
+						} {
+							Expect(testOCIRef(&sourcev1.OCIRepositoryRef{SemVer: ">=1.0.0", SemverFilter: badFilter})).To(ConsistOf(
+								PointTo(MatchFields(IgnoreExtras, Fields{
+									"Type":  Equal(field.ErrorTypeInvalid),
+									"Field": Equal("repositories.landscape.ociRepositoryRef.semverFilter"),
+								})),
+							), fmt.Sprintf("semverFilter %q should be invalid", badFilter))
+						}
+					})
+
+					DescribeTable("should reject unsafe or malformed OCI tag and semver values", func(payload string) {
+						for _, tc := range []struct {
+							ref   *sourcev1.OCIRepositoryRef
+							field string
+						}{
+							{&sourcev1.OCIRepositoryRef{Tag: payload}, "repositories.landscape.ociRepositoryRef.tag"},
+							{&sourcev1.OCIRepositoryRef{SemVer: payload}, "repositories.landscape.ociRepositoryRef.semver"},
+						} {
+							Expect(testOCIRef(tc.ref)).To(ConsistOf(
+								PointTo(MatchFields(IgnoreExtras, Fields{
+									"Type":  Equal(field.ErrorTypeInvalid),
+									"Field": Equal(tc.field),
+								})),
+							))
+						}
+					},
+						Entry("whitespace", "   "),
+						Entry("YAML document injection via LF", "v1.0.0\n---\nkind: ClusterRoleBinding"),
+						Entry("YAML document injection via CRLF", "v1.0.0\r\n---\nkind: Secret"),
+						Entry("Unicode NEL", "v1.0.0\u0085injected"),
+						Entry("Unicode line separator", "v1.0.0\u2028---\u2028kind: Secret"),
+						Entry("Unicode paragraph separator", "v1.0.0\u2029injected"),
+						Entry("NUL byte", "v1.0.0\x00"),
+						Entry("tab character", "v1.0.0\tbad"),
+						Entry("YAML comment", "v1.0.0 #comment"),
+						Entry("YAML mapping colon", "v1.0.0: injected"),
+						Entry("double quotes", `v1.0.0"injected"`),
+						Entry("single quotes", "v1.0.0'injected'"),
+						Entry("backslash", `v1.0.0\injected`),
+						Entry("YAML flow mapping", "{v1.0.0}"),
+						Entry("YAML flow sequence", "[v1.0.0]"),
+						Entry("leading dash / document separator", "---"),
+						Entry("slash", "release/v1.0.0"),
+						Entry("leading dot", ".hidden"),
+					)
 				})
 			})
 
