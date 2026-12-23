@@ -5,7 +5,7 @@
 package v1alpha1
 
 import (
-	v1 "github.com/fluxcd/source-controller/api/v1"
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -87,9 +87,9 @@ type SourceKind string
 
 var (
 	// KindOCIRepository is the Flux OCIRepository source kind.
-	KindOCIRepository SourceKind = v1.OCIRepositoryKind
+	KindOCIRepository SourceKind = sourcev1.OCIRepositoryKind
 	// KindGitRepository is the Flux GitRepository source kind.
-	KindGitRepository SourceKind = v1.GitRepositoryKind
+	KindGitRepository SourceKind = sourcev1.GitRepositoryKind
 )
 
 // LandscapeRepositoryConfig configures the landscape repository.
@@ -100,6 +100,14 @@ type LandscapeRepositoryConfig struct {
 	// Ref to check out (branch / tag / commit).
 	// +required
 	Ref SourceRef `json:"ref"`
+	// GitRepositoryRef specifies the Git reference to resolve and checkout.
+	// Mutually exclusive with OCIRepositoryRef.
+	// +optional
+	GitRepositoryRef *sourcev1.GitRepositoryRef `json:"gitRepositoryRef,omitempty"`
+	// OCIRepositoryRef specifies the OCI image reference to pull.
+	// Mutually exclusive with GitRepositoryRef.
+	// +optional
+	OCIRepositoryRef *sourcev1.OCIRepositoryRef `json:"ociRepositoryRef,omitempty"`
 	// Kind is the Flux artifact source (GitRepository, OCIRepository).
 	// Defaults to "GitRepository" if not specified.
 	// +optional

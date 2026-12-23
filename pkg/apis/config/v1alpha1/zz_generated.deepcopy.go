@@ -10,6 +10,7 @@
 package v1alpha1
 
 import (
+	v1 "github.com/fluxcd/source-controller/api/v1"
 	runtime "k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -104,6 +105,16 @@ func (in *LandscapeKitConfiguration) DeepCopyObject() runtime.Object {
 func (in *LandscapeRepositoryConfig) DeepCopyInto(out *LandscapeRepositoryConfig) {
 	*out = *in
 	in.Ref.DeepCopyInto(&out.Ref)
+	if in.GitRepositoryRef != nil {
+		in, out := &in.GitRepositoryRef, &out.GitRepositoryRef
+		*out = new(v1.GitRepositoryRef)
+		**out = **in
+	}
+	if in.OCIRepositoryRef != nil {
+		in, out := &in.OCIRepositoryRef, &out.OCIRepositoryRef
+		*out = new(v1.OCIRepositoryRef)
+		**out = **in
+	}
 	if in.ComponentsFiles != nil {
 		in, out := &in.ComponentsFiles, &out.ComponentsFiles
 		*out = make([]string, len(*in))
