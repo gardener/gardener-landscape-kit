@@ -12,15 +12,44 @@ flux() {
   command "$FLUX_CLI" "$@"
 }
 
-replace_source_ref() {
+replace_git_source_ref() {
   awk '
     /^    tag: <ref>$/ {
-      print "    {{- if .source_ref.commit }}"
-      print "    commit: {{ .source_ref.commit | quote }}"
-      print "    {{- else if .source_ref.tag }}"
-      print "    tag: {{ .source_ref.tag | quote }}"
-      print "    {{- else }}"
-      print "    branch: {{ .source_ref.branch | quote }}"
+      print "    {{- if .gitRepositoryRef.Branch }}"
+      print "    branch: {{ .gitRepositoryRef.Branch | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .gitRepositoryRef.Commit }}"
+      print "    commit: {{ .gitRepositoryRef.Commit | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .gitRepositoryRef.Name }}"
+      print "    name: {{ .gitRepositoryRef.Name | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .gitRepositoryRef.SemVer }}"
+      print "    semver: {{ .gitRepositoryRef.SemVer | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .gitRepositoryRef.Tag }}"
+      print "    tag: {{ .gitRepositoryRef.Tag | quote }}"
+      print "    {{- end }}"
+      next
+    }
+    { print }
+  '
+}
+
+replace_oci_source_ref() {
+  awk '
+    /^    tag: <ref>$/ {
+      print "    {{- if .ociRepositoryRef.Digest }}"
+      print "    digest: {{ .ociRepositoryRef.Digest | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .ociRepositoryRef.SemVer }}"
+      print "    semver: {{ .ociRepositoryRef.SemVer | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .ociRepositoryRef.SemverFilter }}"
+      print "    semverFilter: {{ .ociRepositoryRef.SemverFilter | quote }}"
+      print "    {{- end }}"
+      print "    {{- if .ociRepositoryRef.Tag }}"
+      print "    tag: {{ .ociRepositoryRef.Tag | quote }}"
       print "    {{- end }}"
       next
     }
@@ -44,7 +73,7 @@ flux create source git flux-system \
   --secret-ref flux-system --url "https://github.com/<org>/<repo>" \
   --recurse-submodules \
   --export \
-  | replace_source_ref \
+  | replace_git_source_ref \
   >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 echo "{{- else if eq .sourceKind \"OCIRepository\" }}" >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 flux create source oci flux-system \
@@ -52,7 +81,7 @@ flux create source oci flux-system \
   --secret-ref flux-system --url "https://github.com/<org>/<repo>" \
   --interval=5m \
   --export \
-  | replace_source_ref \
+  | replace_oci_source_ref \
   >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 echo "{{- end }}" >> $REPO_ROOT/pkg/components/flux/templates/landscape/flux-system/gotk-sync.yaml
 flux create kustomization flux-system \

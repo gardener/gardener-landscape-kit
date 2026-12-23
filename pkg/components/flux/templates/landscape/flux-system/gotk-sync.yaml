@@ -9,12 +9,20 @@ spec:
   interval: 1m0s
   recurseSubmodules: true # required if Git submodules are used, e.g. to include the base repo in the landscape repo.
   ref:
-    {{- if .source_ref.commit }}
-    commit: {{ .source_ref.commit | quote }}
-    {{- else if .source_ref.tag }}
-    tag: {{ .source_ref.tag | quote }}
-    {{- else }}
-    branch: {{ .source_ref.branch | quote }}
+    {{- if .gitRepositoryRef.Branch }}
+    branch: {{ .gitRepositoryRef.Branch | quote }}
+    {{- end }}
+    {{- if .gitRepositoryRef.Commit }}
+    commit: {{ .gitRepositoryRef.Commit | quote }}
+    {{- end }}
+    {{- if .gitRepositoryRef.Name }}
+    name: {{ .gitRepositoryRef.Name | quote }}
+    {{- end }}
+    {{- if .gitRepositoryRef.SemVer }}
+    semver: {{ .gitRepositoryRef.SemVer | quote }}
+    {{- end }}
+    {{- if .gitRepositoryRef.Tag }}
+    tag: {{ .gitRepositoryRef.Tag | quote }}
     {{- end }}
   secretRef:
     name: flux-system
@@ -30,12 +38,17 @@ spec:
   interval: 5m0s
   provider: generic
   ref:
-    {{- if .source_ref.commit }}
-    commit: {{ .source_ref.commit | quote }}
-    {{- else if .source_ref.tag }}
-    tag: {{ .source_ref.tag | quote }}
-    {{- else }}
-    branch: {{ .source_ref.branch | quote }}
+    {{- if .ociRepositoryRef.Digest }}
+    digest: {{ .ociRepositoryRef.Digest | quote }}
+    {{- end }}
+    {{- if .ociRepositoryRef.SemVer }}
+    semver: {{ .ociRepositoryRef.SemVer | quote }}
+    {{- end }}
+    {{- if .ociRepositoryRef.SemverFilter }}
+    semverFilter: {{ .ociRepositoryRef.SemverFilter | quote }}
+    {{- end }}
+    {{- if .ociRepositoryRef.Tag }}
+    tag: {{ .ociRepositoryRef.Tag | quote }}
     {{- end }}
   secretRef:
     name: flux-system
