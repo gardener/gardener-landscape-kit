@@ -150,12 +150,13 @@ var _ = Describe("Validation", func() {
 				}
 
 				It("should pass with valid URL", func() {
-					for _, urlScheme := range []string{
+					for _, validURL := range []string{
 						"http://github.com/gardener/gardener-landscape-kit",
-						"https://github.com/gardener/gardener-landscape-kit",
-						"ssh://github.com/gardener/gardener-landscape-kit",
+						"https://github.com/gardener/gardener-landscape-kit.git",
+						"ssh://git@github.com:22/gardener/gardener-landscape-kit.git",
+						"ssh://[2001:db8::1]:22/gardener/gardener-landscape-kit.git",
 					} {
-						Expect(test(urlScheme)).To(BeEmpty(), fmt.Sprintf("URL scheme %s should be valid", urlScheme))
+						Expect(test(validURL)).To(BeEmpty(), fmt.Sprintf("URL %s should be valid", validURL))
 					}
 				})
 
@@ -174,6 +175,29 @@ var _ = Describe("Validation", func() {
 							"Field": Equal("repositories.landscape.url"),
 						}))))
 				})
+
+				DescribeTable("should reject unsafe or malformed URLs", func(invalidURL string) {
+					Expect(test(invalidURL)).To(ConsistOf(
+						PointTo(MatchFields(IgnoreExtras, Fields{
+							"Type":  Equal(field.ErrorTypeInvalid),
+							"Field": Equal("repositories.landscape.url"),
+						}))))
+				},
+					Entry("missing host", "https://"),
+					Entry("missing host with path", "https:///org/repo"),
+					Entry("LF document injection", "https://example.org/repo\n---\nkind: Secret"),
+					Entry("CRLF document injection", "https://example.org/repo\r\n---\nkind: Secret"),
+					Entry("Unicode NEL", "https://example.org/repo\u0085injected"),
+					Entry("Unicode line separator", "https://example.org/repo\u2028---\u2028kind: Secret"),
+					Entry("Unicode paragraph separator", "https://example.org/repo\u2029injected"),
+					Entry("YAML comment with space", "https://example.org/repo #comment"),
+					Entry("trailing space", "https://example.org/repo "),
+					Entry("fragment", "https://example.org/repo#fragment"),
+					Entry("double quotes", `https://example.org/repo"injected"`),
+					Entry("single quotes", "https://example.org/repo'injected'"),
+					Entry("backslash", `https://example.org/repo\injected`),
+					Entry("backtick", "https://example.org/repo`injected`"),
+				)
 			})
 
 			Context("Landscape Kind", func() {
@@ -204,6 +228,20 @@ var _ = Describe("Validation", func() {
 
 				It("should succeed when kind is not specified (default GitRepository)", func() {
 					Expect(test("", "https://github.com/gardener/gardener-landscape-kit", v1alpha1.SourceRef{Branch: new("main")})).To(BeEmpty())
+				})
+
+				It("should fail when kind is not specified and URL uses a non-Git scheme", func() {
+					for _, badURL := range []string{
+						"ftp://github.com/gardener/gardener-landscape-kit",
+						"oci://registry.example.com/landscape",
+					} {
+						Expect(test("", badURL, v1alpha1.SourceRef{Branch: new("main")})).To(ConsistOf(
+							PointTo(MatchFields(IgnoreExtras, Fields{
+								"Type":  Equal(field.ErrorTypeInvalid),
+								"Field": Equal("repositories.landscape.url"),
+							})),
+						))
+					}
 				})
 
 				It("should fail with an unsupported kind", func() {
