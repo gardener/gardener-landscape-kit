@@ -2641,7 +2641,7 @@ spec:
             resourceFieldRef:
               containerName: manager
               resource: limits.memory
-        image: {{ .images.sourceController.ref }}
+        image: {{ .images.sourceController.ref | quote }}
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -3563,7 +3563,7 @@ spec:
             resourceFieldRef:
               containerName: manager
               resource: limits.memory
-        image: {{ .images.kustomizeController.ref }}
+        image: {{ .images.kustomizeController.ref | quote }}
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -5371,7 +5371,7 @@ spec:
             resourceFieldRef:
               containerName: manager
               resource: limits.memory
-        image: {{ .images.helmController.ref }}
+        image: {{ .images.helmController.ref | quote }}
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:
@@ -6603,7 +6603,7 @@ spec:
             resourceFieldRef:
               containerName: manager
               resource: limits.memory
-        image: {{ .images.notificationController.ref }}
+        image: {{ .images.notificationController.ref | quote }}
         imagePullPolicy: IfNotPresent
         livenessProbe:
           httpGet:

@@ -7,7 +7,7 @@ spec:
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.shootNetworkingProblemdetector.helmChart.ref }}
+          ref: {{ .resources.shootNetworkingProblemdetector.helmChart.ref | quote }}
       {{- if (or .resources.shootNetworkingProblemdetector.helmChart.imageMap .imageVectorOverwrite) }}
       values:
         {{- if .resources.shootNetworkingProblemdetector.helmChart.imageMap }}
