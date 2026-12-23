@@ -8,4 +8,4 @@ spec:
     {{- range $key, $value := .ref }}
     {{ $key }}: {{ $value }}
     {{- end }}
-  url: oci://{{ .repository }}
+  url: {{ .source_url | quote }}

@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionAlicloudRuntime.helmChart.ref }}
+            ref: {{ .resources.admissionAlicloudRuntime.helmChart.ref | quote }}
       {{- if .resources.admissionAlicloudRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.admissionAlicloudRuntime.helmChart.imageMap.gardenerExtensionAdmissionAlicloud | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionAlicloudApplication.helmChart.ref }}
+            ref: {{ .resources.admissionAlicloudApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.providerAlicloud.helmChart.ref }}
+          ref: {{ .resources.providerAlicloud.helmChart.ref | quote }}
       {{- if (or .resources.providerAlicloud.helmChart.imageMap .imageVectorOverwrite) }}
       runtimeClusterValues:
         {{- if .resources.providerAlicloud.helmChart.imageMap }}

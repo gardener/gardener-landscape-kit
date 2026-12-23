@@ -5,6 +5,8 @@
 package flux_test
 
 import (
+	"bytes"
+	"io"
 	"strings"
 
 	kustomizev1 "github.com/fluxcd/kustomize-controller/api/v1"
@@ -19,6 +21,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/serializer"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
+	utilyaml "k8s.io/apimachinery/pkg/util/yaml"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/yaml"
 
@@ -250,6 +253,87 @@ var _ = Describe("Flux Component Generation", func() {
 					"Tag": Equal("v1.0.0"),
 				}))
 			})
+
+			DescribeTable("should keep ref payloads literal without injecting YAML documents during generation and merge", func(sourceKind v1alpha1.SourceKind, refKey string, setRef func(*v1alpha1.SourceRef, string)) {
+				payloads := []string{
+					"v1.0.0\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: injected\n---\npadding: true",
+					"v1.0.0\r\n---\nkind: Secret",
+					`v1.0.0 # comment: "quoted"`,
+					"v1.0.0\u2028---\u2029kind: Secret",
+				}
+
+				for _, payload := range payloads {
+					fs = afero.Afero{Fs: afero.NewMemMapFs()}
+					config.Repositories.Landscape.Kind = sourceKind
+					config.Repositories.Landscape.Ref = v1alpha1.SourceRef{}
+					setRef(&config.Repositories.Landscape.Ref, payload)
+					opts = buildOpts()
+
+					component, err := NewComponent()
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
+
+					gotkData, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-sync.yaml")
+					Expect(err).NotTo(HaveOccurred())
+
+					decoder := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(gotkData), 4096)
+					var sourceDoc, kustomizationDoc map[string]any
+					Expect(decoder.Decode(&sourceDoc)).To(Succeed())
+					Expect(decoder.Decode(&kustomizationDoc)).To(Succeed())
+					var extra any
+					Expect(decoder.Decode(&extra)).To(MatchError(io.EOF))
+
+					Expect(sourceDoc["kind"]).To(Equal(string(sourceKind)))
+					Expect(kustomizationDoc["kind"]).To(Equal("Kustomization"))
+					specRef := sourceDoc["spec"].(map[string]any)["ref"].(map[string]any)
+					Expect(specRef).To(Equal(map[string]any{refKey: payload}))
+				}
+			},
+				Entry("GitRepository tag", v1alpha1.KindGitRepository, "tag", func(r *v1alpha1.SourceRef, v string) { r.Tag = &v }),
+				Entry("GitRepository branch", v1alpha1.KindGitRepository, "branch", func(r *v1alpha1.SourceRef, v string) { r.Branch = &v }),
+				Entry("GitRepository commit", v1alpha1.KindGitRepository, "commit", func(r *v1alpha1.SourceRef, v string) { r.Commit = &v }),
+				Entry("OCIRepository tag", v1alpha1.KindOCIRepository, "tag", func(r *v1alpha1.SourceRef, v string) { r.Tag = &v }),
+			)
+
+			DescribeTable("should keep source URL payloads literal without injecting YAML documents during generation and merge", func(sourceKind v1alpha1.SourceKind) {
+				payloads := []string{
+					"https://example.org/repo\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: injected\n---\npadding: true",
+					"https://example.org/repo\r\n---\nkind: Secret",
+					`https://example.org/repo # comment: "quoted"`,
+					"https://example.org/repo\u2028---\u2029kind: Secret",
+				}
+
+				for _, payload := range payloads {
+					fs = afero.Afero{Fs: afero.NewMemMapFs()}
+					config.Repositories.Landscape.Kind = sourceKind
+					config.Repositories.Landscape.URL = payload
+					config.Repositories.Landscape.Ref = v1alpha1.SourceRef{Tag: new("v1.0.0")}
+					opts = buildOpts()
+
+					component, err := NewComponent()
+					Expect(err).NotTo(HaveOccurred())
+
+					Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
+
+					gotkData, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-sync.yaml")
+					Expect(err).NotTo(HaveOccurred())
+
+					decoder := utilyaml.NewYAMLOrJSONDecoder(bytes.NewReader(gotkData), 4096)
+					var sourceDoc, kustomizationDoc map[string]any
+					Expect(decoder.Decode(&sourceDoc)).To(Succeed())
+					Expect(decoder.Decode(&kustomizationDoc)).To(Succeed())
+					var extra any
+					Expect(decoder.Decode(&extra)).To(MatchError(io.EOF))
+
+					Expect(sourceDoc["kind"]).To(Equal(string(sourceKind)))
+					Expect(kustomizationDoc["kind"]).To(Equal("Kustomization"))
+					Expect(sourceDoc["spec"].(map[string]any)["url"]).To(Equal(payload))
+				}
+			},
+				Entry("GitRepository", v1alpha1.KindGitRepository),
+				Entry("OCIRepository", v1alpha1.KindOCIRepository),
+			)
 		})
 
 		Context("GOTK Components Manifest", func() {
@@ -279,10 +363,10 @@ var _ = Describe("Flux Component Generation", func() {
 
 				// The source of truth references GLK-rebuilt distroless images, not the upstream ghcr.io/fluxcd ones.
 				const glkFluxRepoPrefix = "europe-docker.pkg.dev/gardener-project/public/gardener/gardener-landscape-kit/flux/"
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "source-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "kustomize-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "helm-controller:v"))
-				Expect(content).To(ContainSubstring("image: " + glkFluxRepoPrefix + "notification-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "source-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "kustomize-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "helm-controller:v"))
+				Expect(content).To(ContainSubstring("image: \"" + glkFluxRepoPrefix + "notification-controller:v"))
 
 				// The generated manifest must not leak the upstream Alpine-based image refs.
 				Expect(content).NotTo(ContainSubstring("image: ghcr.io/fluxcd/"))
@@ -306,7 +390,7 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(component.GenerateLandscape(components.NewContext(), opts)).To(Succeed())
 				data, err := fs.ReadFile("/landscapeDir/flux/flux-system/gotk-components.yaml")
 				Expect(err).NotTo(HaveOccurred())
-				Expect(string(data)).To(ContainSubstring("image: local.registry/flux/source-controller:v9.9.9"))
+				Expect(string(data)).To(ContainSubstring("image: \"local.registry/flux/source-controller:v9.9.9\""))
 			})
 
 			It("should use overridden images from the component vector imageVectorOverwrite", func() {
@@ -332,10 +416,10 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(err).NotTo(HaveOccurred())
 				content := string(data)
 
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/source-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/kustomize-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/helm-controller:v9.9.9"))
-				Expect(content).To(ContainSubstring("image: my.registry.io/fluxcd/notification-controller:v9.9.9"))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/source-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/kustomize-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/helm-controller:v9.9.9\""))
+				Expect(content).To(ContainSubstring("image: \"my.registry.io/fluxcd/notification-controller:v9.9.9\""))
 
 				Expect(content).NotTo(ContainSubstring("ghcr.io/fluxcd"))
 			})
@@ -373,10 +457,10 @@ var _ = Describe("Flux Component Generation", func() {
 				Expect(err).NotTo(HaveOccurred())
 				content := string(data)
 
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "source-controller:v1.10.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "kustomize-controller:v1.10.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "helm-controller:v1.7.1-glk.a1b2c3d" + digest))
-				Expect(content).To(ContainSubstring("image: " + repoPrefix + "notification-controller:v1.10.0-glk.a1b2c3d" + digest))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "source-controller:v1.10.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "kustomize-controller:v1.10.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "helm-controller:v1.7.1-glk.a1b2c3d" + digest + "\""))
+				Expect(content).To(ContainSubstring("image: \"" + repoPrefix + "notification-controller:v1.10.0-glk.a1b2c3d" + digest + "\""))
 
 				// Every rendered controller image must carry a digest pin — no bare tag may slip through.
 				for _, line := range strings.Split(content, "\n") {
