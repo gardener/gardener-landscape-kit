@@ -21,11 +21,12 @@ GLK_VERSION=v0.9.2
   --version "${GLK_VERSION}"
 ```
 
-The installer verifies that the target GitHub release is immutable, downloads its
-`component-descriptor.yaml` (defaulting to the latest release, or the specified release
-when `--version` is set), verifies the platform binary archive against its SHA-256 digest,
-installs it to `~/.glk/bin/`, and prints next steps. Using the latest installer also
-ensures that descriptors from older immutable releases are handled correctly.
+The installer requires `jq` and `yq`. It verifies that the target GitHub release is
+immutable, downloads its `component-descriptor.yaml` (defaulting to the latest release,
+or the specified release when `--version` is set), verifies the platform binary archive
+against its SHA-256 digest, installs it to `~/.glk/bin/`, and prints next steps. Using
+the latest installer also ensures that descriptors from older immutable releases are
+handled correctly.
 By default, the downloaded descriptor is kept in a temporary file and removed when the
 installer exits. Pass `--components-file-dir DIR` to keep it at
 `DIR/component-descriptor.yaml`; the directory must already exist and an existing

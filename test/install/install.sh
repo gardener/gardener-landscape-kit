@@ -33,8 +33,7 @@ make_tarball() {
   rm -rf "$stage"
 }
 
-# Build a clean PATH with only the requested parser tools so each fallback path
-# (yq+jq, yq-only, python3+awk) is exercised deterministically.
+# Build a clean PATH with only the requested parser tools.
 build_tool_bin() {
   local dir="$1"
   shift
@@ -522,14 +521,28 @@ EOF
     MOCK_ASSETS_DIR="$assets_dir" MOCK_API_DIR="$api_dir" MOCK_CURL_LOG="$curl_log" \
     bash "$repo_root/install.sh" --components-file "$desc_alt" --install-dir "$install_alt" >/dev/null
   test "$("$install_alt/glk")" = "glk-v1.2.3-rebuilt"
+  # 20. Missing jq or yq fails fast before any network call (while --help still succeeds).
+  local no_jq_bin="$suite_dir/no-jq-bin"
+  local no_yq_bin="$suite_dir/no-yq-bin"
+  build_tool_bin "$no_jq_bin" yq
+  build_tool_bin "$no_yq_bin" jq
+
+  : > "$curl_log"
+  assert_fails "missing jq fails fast" \
+    env PATH="${mock_bin}:${no_jq_bin}" MOCK_UNAME_S="Linux" MOCK_UNAME_M="x86_64" \
+    MOCK_ASSETS_DIR="$assets_dir" MOCK_API_DIR="$api_dir" MOCK_CURL_LOG="$curl_log" \
+    bash "$repo_root/install.sh" --components-file "$desc_rebuilt" --install-dir "$suite_dir/install-no-jq"
+  test ! -s "$curl_log"
+
+  assert_fails "missing yq fails fast" \
+    env PATH="${mock_bin}:${no_yq_bin}" MOCK_UNAME_S="Linux" MOCK_UNAME_M="x86_64" \
+    MOCK_ASSETS_DIR="$assets_dir" MOCK_API_DIR="$api_dir" MOCK_CURL_LOG="$curl_log" \
+    bash "$repo_root/install.sh" --components-file "$desc_rebuilt" --install-dir "$suite_dir/install-no-yq"
+  test ! -s "$curl_log"
+
+  PATH="${mock_bin}:${no_jq_bin}" bash "$repo_root/install.sh" --help >/dev/null
 }
 
-if command -v jq >/dev/null 2>&1; then
-  run_suite "jq+yq" jq yq
-fi
-run_suite "yq" yq
-if command -v python3 >/dev/null 2>&1; then
-  run_suite "python3+awk" python3
-fi
+run_suite "jq+yq" jq yq
 
 echo 'GLK install.sh tests passed'
