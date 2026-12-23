@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionCiliumRuntime.helmChart.ref }}
+            ref: {{ .resources.admissionCiliumRuntime.helmChart.ref | quote }}
       {{- if .resources.admissionCiliumRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.admissionCiliumRuntime.helmChart.imageMap.gardenerExtensionAdmissionCilium | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionCiliumApplication.helmChart.ref }}
+            ref: {{ .resources.admissionCiliumApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.networkingCilium.helmChart.ref }}
+          ref: {{ .resources.networkingCilium.helmChart.ref | quote }}
       {{- if (or .resources.networkingCilium.helmChart.imageMap .imageVectorOverwrite) }}
       values:
         {{- if .resources.networkingCilium.helmChart.imageMap }}

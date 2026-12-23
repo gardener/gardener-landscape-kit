@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionOpenstackRuntime.helmChart.ref }}
+            ref: {{ .resources.admissionOpenstackRuntime.helmChart.ref | quote }}
       {{- if .resources.admissionOpenstackRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.admissionOpenstackRuntime.helmChart.imageMap.gardenerExtensionAdmissionOpenstack | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionOpenstackApplication.helmChart.ref }}
+            ref: {{ .resources.admissionOpenstackApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.providerOpenstack.helmChart.ref }}
+          ref: {{ .resources.providerOpenstack.helmChart.ref | quote }}
       {{- if (or .resources.providerOpenstack.helmChart.imageMap .imageVectorOverwrite) }}
       runtimeClusterValues:
         {{- if .resources.providerOpenstack.helmChart.imageMap }}

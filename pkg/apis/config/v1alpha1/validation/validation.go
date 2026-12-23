@@ -6,8 +6,10 @@ package validation
 
 import (
 	"encoding/hex"
+	"fmt"
 	"net/url"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
@@ -93,18 +95,7 @@ func validateRepositories(repos *configv1alpha1.RepositoriesConfig, fldPath *fie
 			allErrs = append(allErrs, field.NotSupported(lsPath.Child("kind"), sourceKind, []string{string(configv1alpha1.KindGitRepository), string(configv1alpha1.KindOCIRepository)}))
 		}
 
-		if strings.TrimSpace(repos.Landscape.URL) == "" {
-			allErrs = append(allErrs, field.Required(lsPath.Child("url"), "url must be specified"))
-		} else {
-			u, err := url.Parse(repos.Landscape.URL)
-			if err != nil {
-				allErrs = append(allErrs, field.Invalid(lsPath.Child("url"), repos.Landscape.URL, "must be a valid URL"))
-			} else if sourceKind == configv1alpha1.KindGitRepository && u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ssh" {
-				allErrs = append(allErrs, field.Invalid(lsPath.Child("url"), repos.Landscape.URL, "must have http(s) or ssh scheme"))
-			} else if sourceKind == configv1alpha1.KindOCIRepository && u.Scheme != "oci" {
-				allErrs = append(allErrs, field.Invalid(lsPath.Child("url"), repos.Landscape.URL, "must have oci scheme"))
-			}
-		}
+		allErrs = append(allErrs, validateLandscapeURL(repos.Landscape.URL, sourceKind, lsPath.Child("url"))...)
 
 		if sourceKind == configv1alpha1.KindOCIRepository && repos.Landscape.Ref.Branch != nil && strings.TrimSpace(*repos.Landscape.Ref.Branch) != "" {
 			allErrs = append(allErrs, field.Forbidden(lsPath.Child("ref.branch"), "must not be set for kind "+string(configv1alpha1.KindOCIRepository)))
@@ -156,16 +147,22 @@ func validateComponentsFiles(paths []string, fldPath *field.Path) field.ErrorLis
 func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field.ErrorList {
 	allErrs := field.ErrorList{}
 
-	if ref.Branch != nil && strings.TrimSpace(*ref.Branch) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("branch"), *ref.Branch, "branch must not be empty"))
+	if ref.Branch != nil {
+		if err := validateSourceRefValue("branch", *ref.Branch); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("branch"), *ref.Branch, err.Error()))
+		}
 	}
 
-	if ref.Tag != nil && strings.TrimSpace(*ref.Tag) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("tag"), *ref.Tag, "tag must not be empty"))
+	if ref.Tag != nil {
+		if err := validateSourceRefValue("tag", *ref.Tag); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("tag"), *ref.Tag, err.Error()))
+		}
 	}
 
-	if ref.Commit != nil && strings.TrimSpace(*ref.Commit) == "" {
-		allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, "commit SHA must not be empty"))
+	if ref.Commit != nil {
+		if err := validateSourceRefValue("commit SHA", *ref.Commit); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, err.Error()))
+		}
 	}
 
 	if ref.Branch == nil && ref.Tag == nil && ref.Commit == nil {
@@ -173,6 +170,61 @@ func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field
 	}
 
 	return allErrs
+}
+
+var (
+	landscapeURLRegex  = regexp.MustCompile(`^[A-Za-z0-9._~:/?@!$&()*+,;=%\[\]-]+$`)
+	sourceRefNameRegex = regexp.MustCompile(`^[A-Za-z0-9_+]([A-Za-z0-9._/+-]*[A-Za-z0-9_+-])?$`)
+	commitSHARegex     = regexp.MustCompile(`^[0-9a-fA-F]+$`)
+)
+
+func validateLandscapeURL(rawURL string, sourceKind configv1alpha1.SourceKind, fldPath *field.Path) field.ErrorList {
+	if strings.TrimSpace(rawURL) == "" {
+		return field.ErrorList{field.Required(fldPath, "url must be specified")}
+	}
+
+	if !landscapeURLRegex.MatchString(rawURL) {
+		return field.ErrorList{field.Invalid(fldPath, rawURL, "must be a single-line URL without whitespace, control characters, quotes, backslashes, or fragments")}
+	}
+
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Host == "" {
+		return field.ErrorList{field.Invalid(fldPath, rawURL, "must be a valid URL")}
+	}
+
+	switch sourceKind {
+	case "", configv1alpha1.KindGitRepository:
+		if u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ssh" {
+			return field.ErrorList{field.Invalid(fldPath, rawURL, "must have http(s) or ssh scheme")}
+		}
+	case configv1alpha1.KindOCIRepository:
+		if u.Scheme != "oci" {
+			return field.ErrorList{field.Invalid(fldPath, rawURL, "must have oci scheme")}
+		}
+	}
+
+	return nil
+}
+
+func validateSourceRefValue(key, value string) error {
+	if strings.TrimSpace(value) == "" {
+		return fmt.Errorf("%s must not be empty", key)
+	}
+
+	switch key {
+	case "commit SHA":
+		if !commitSHARegex.MatchString(value) {
+			return fmt.Errorf("commit SHA must contain only hexadecimal characters")
+		}
+		return nil
+	case "branch", "tag":
+		if !sourceRefNameRegex.MatchString(value) || strings.Contains(value, "..") || strings.Contains(value, "//") {
+			return fmt.Errorf("%s must be a valid single-line reference without whitespace or YAML-significant characters", key)
+		}
+		return nil
+	default:
+		return fmt.Errorf("unsupported reference field %q", key)
+	}
 }
 
 // ValidateOCMConfig validates the given OCMConfig.

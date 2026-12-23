@@ -7,7 +7,7 @@ spec:
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.shootCertService.helmChart.ref }}
+          ref: {{ .resources.shootCertService.helmChart.ref | quote }}
       runtimeClusterValues:
         certificateConfig:
           defaultIssuer:

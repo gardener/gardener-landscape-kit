@@ -7,7 +7,7 @@ spec:
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.osSuseChost.helmChart.ref }}
+          ref: {{ .resources.osSuseChost.helmChart.ref | quote }}
       {{- if (or .resources.osSuseChost.helmChart.imageMap .imageVectorOverwrite) }}
       values:
         {{- if .resources.osSuseChost.helmChart.imageMap }}

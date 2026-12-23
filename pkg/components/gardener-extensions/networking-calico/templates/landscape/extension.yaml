@@ -8,7 +8,7 @@ spec:
       runtimeCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionCalicoRuntime.helmChart.ref }}
+            ref: {{ .resources.admissionCalicoRuntime.helmChart.ref | quote }}
       {{- if .resources.admissionCalicoRuntime.helmChart.imageMap }}
       values:
 {{ toIndentYAML 2 .resources.admissionCalicoRuntime.helmChart.imageMap.gardenerExtensionAdmissionCalico | indent 8 }}
@@ -16,11 +16,11 @@ spec:
       virtualCluster:
         helm:
           ociRepository:
-            ref: {{ .resources.admissionCalicoApplication.helmChart.ref }}
+            ref: {{ .resources.admissionCalicoApplication.helmChart.ref | quote }}
     extension:
       helm:
         ociRepository:
-          ref: {{ .resources.networkingCalico.helmChart.ref }}
+          ref: {{ .resources.networkingCalico.helmChart.ref | quote }}
       {{- if (or .resources.networkingCalico.helmChart.imageMap .imageVectorOverwrite) }}
       values:
         {{- if .resources.networkingCalico.helmChart.imageMap }}
