@@ -108,22 +108,8 @@ func validateRepositories(repos *configv1alpha1.RepositoriesConfig, fldPath *fie
 			allErrs = append(allErrs, validateLandscapeURL(repos.Landscape.URL, sourcev1.OCIRepositoryKind, lsPath.Child("url"))...)
 			allErrs = append(allErrs, validateOCIRepositoryRef(repos.Landscape.OCIRepositoryRef, lsPath.Child("ociRepositoryRef"))...)
 		default:
-			sourceKind := configv1alpha1.SourceKind(strings.TrimSpace(string(repos.Landscape.Kind)))
-			if sourceKind != "" && sourceKind != configv1alpha1.KindGitRepository && sourceKind != configv1alpha1.KindOCIRepository {
-				allErrs = append(allErrs, field.NotSupported(lsPath.Child("kind"), sourceKind, []string{string(configv1alpha1.KindGitRepository), string(configv1alpha1.KindOCIRepository)}))
-			}
-
-			expectedKind := string(sourceKind)
-			if expectedKind == "" {
-				expectedKind = sourcev1.GitRepositoryKind
-			}
-			allErrs = append(allErrs, validateLandscapeURL(repos.Landscape.URL, expectedKind, lsPath.Child("url"))...)
-
-			if sourceKind == configv1alpha1.KindOCIRepository && repos.Landscape.Ref.Branch != nil && strings.TrimSpace(*repos.Landscape.Ref.Branch) != "" {
-				allErrs = append(allErrs, field.Forbidden(lsPath.Child("ref.branch"), "must not be set for kind "+string(configv1alpha1.KindOCIRepository)))
-			}
-
-			allErrs = append(allErrs, validateSourceRef(&repos.Landscape.Ref, lsPath.Child("ref"))...)
+			allErrs = append(allErrs, field.Required(lsPath, "either gitRepositoryRef or ociRepositoryRef must be specified"))
+			allErrs = append(allErrs, validateLandscapeURL(repos.Landscape.URL, "", lsPath.Child("url"))...)
 		}
 
 		if strings.TrimSpace(repos.Landscape.BaseLink) == "" {
@@ -167,37 +153,8 @@ func validateComponentsFiles(paths []string, fldPath *field.Path) field.ErrorLis
 	return allErrs
 }
 
-func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field.ErrorList {
-	allErrs := field.ErrorList{}
-
-	if ref.Branch != nil {
-		if err := validateSourceRefValue("branch", *ref.Branch); err != nil {
-			allErrs = append(allErrs, field.Invalid(fldPath.Child("branch"), *ref.Branch, err.Error()))
-		}
-	}
-
-	if ref.Tag != nil {
-		if err := validateSourceRefValue("tag", *ref.Tag); err != nil {
-			allErrs = append(allErrs, field.Invalid(fldPath.Child("tag"), *ref.Tag, err.Error()))
-		}
-	}
-
-	if ref.Commit != nil {
-		if err := validateSourceRefValue("commit SHA", *ref.Commit); err != nil {
-			allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, err.Error()))
-		}
-	}
-
-	if ref.Branch == nil && ref.Tag == nil && ref.Commit == nil {
-		allErrs = append(allErrs, field.Required(fldPath, "reference must not be empty"))
-	}
-
-	return allErrs
-}
-
 var (
 	landscapeURLRegex     = regexp.MustCompile(`^[A-Za-z0-9._~:/?@!$&()*+,;=%\[\]-]+$`)
-	sourceRefNameRegex    = regexp.MustCompile(`^[A-Za-z0-9_+]([A-Za-z0-9._/+-]*[A-Za-z0-9_+-])?$`)
 	gitRefNameRegex       = regexp.MustCompile(`^[A-Za-z0-9_+]([A-Za-z0-9._/+-]*[A-Za-z0-9_+-])?$`)
 	commitSHARegex        = regexp.MustCompile(`^[0-9a-fA-F]+$`)
 	semverConstraintRegex = regexp.MustCompile(`^[A-Za-z0-9._~^<>=!*|, +-]+$`)
@@ -374,27 +331,6 @@ func validateSemverFilter(value string) error {
 	}
 
 	return nil
-}
-
-func validateSourceRefValue(key, value string) error {
-	if strings.TrimSpace(value) == "" {
-		return fmt.Errorf("%s must not be empty", key)
-	}
-
-	switch key {
-	case "commit SHA":
-		if !commitSHARegex.MatchString(value) {
-			return fmt.Errorf("commit SHA must contain only hexadecimal characters")
-		}
-		return nil
-	case "branch", "tag":
-		if !sourceRefNameRegex.MatchString(value) || strings.Contains(value, "..") || strings.Contains(value, "//") {
-			return fmt.Errorf("%s must be a valid single-line reference without whitespace or YAML-significant characters", key)
-		}
-		return nil
-	default:
-		return fmt.Errorf("unsupported reference field %q", key)
-	}
 }
 
 // ValidateOCMConfig validates the given OCMConfig.

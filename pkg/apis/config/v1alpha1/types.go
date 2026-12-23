@@ -46,19 +46,6 @@ type ComponentConfiguration struct {
 	TargetDirectory string `json:"targetDirectory,omitempty"`
 }
 
-// SourceRef specifies the repository reference to resolve and checkout.
-type SourceRef struct {
-	// Branch to check out, defaults to 'main' if no other field is defined.
-	// +optional
-	Branch *string `json:"branch,omitempty"`
-	// Tag to check out, takes precedence over Branch.
-	// +optional
-	Tag *string `json:"tag,omitempty"`
-	// Commit SHA to check out, takes precedence over all reference fields.
-	// +optional
-	Commit *string `json:"commit,omitempty"`
-}
-
 // RepositoriesConfig describes the base and landscape repositories.
 // All paths inside each section are relative to that repository's root.
 type RepositoriesConfig struct {
@@ -82,24 +69,11 @@ type BaseRepositoryConfig struct {
 	ComponentsFiles []string `json:"componentsFiles,omitempty"`
 }
 
-// SourceKind is the Flux artifact source kind.
-type SourceKind string
-
-var (
-	// KindOCIRepository is the Flux OCIRepository source kind.
-	KindOCIRepository SourceKind = sourcev1.OCIRepositoryKind
-	// KindGitRepository is the Flux GitRepository source kind.
-	KindGitRepository SourceKind = sourcev1.GitRepositoryKind
-)
-
 // LandscapeRepositoryConfig configures the landscape repository.
 type LandscapeRepositoryConfig struct {
 	// URL of the landscape source repository (http/s or ssh for Git, oci for OCI).
 	// +required
 	URL string `json:"url"`
-	// Ref to check out (branch / tag / commit).
-	// +required
-	Ref SourceRef `json:"ref"`
 	// GitRepositoryRef specifies the Git reference to resolve and checkout.
 	// Mutually exclusive with OCIRepositoryRef.
 	// +optional
@@ -108,10 +82,6 @@ type LandscapeRepositoryConfig struct {
 	// Mutually exclusive with GitRepositoryRef.
 	// +optional
 	OCIRepositoryRef *sourcev1.OCIRepositoryRef `json:"ociRepositoryRef,omitempty"`
-	// Kind is the Flux artifact source (GitRepository, OCIRepository).
-	// Defaults to "GitRepository" if not specified.
-	// +optional
-	Kind SourceKind `json:"kind"`
 	// BaseLink is the path inside the landscape repository where the base repository's root is mounted (e.g. via a Git submodule).
 	// The base content is located at path.Join(baseLink, repositories.base.target).
 	// +required

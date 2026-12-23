@@ -41,10 +41,9 @@ var _ = Describe("Validation", func() {
 						Target: "base",
 					},
 					Landscape: &v1alpha1.LandscapeRepositoryConfig{
-						Kind: v1alpha1.KindGitRepository,
-						URL:  "https://github.com/gardener/gardener-landscape-kit",
-						Ref: v1alpha1.SourceRef{
-							Branch: new("main"),
+						URL: "https://github.com/gardener/gardener-landscape-kit",
+						GitRepositoryRef: &sourcev1.GitRepositoryRef{
+							Branch: "main",
 						},
 						BaseLink: "base",
 						Target:   "landscape",
@@ -61,8 +60,8 @@ var _ = Describe("Validation", func() {
 				conf := &v1alpha1.LandscapeKitConfiguration{Repositories: &v1alpha1.RepositoriesConfig{
 					Base: &v1alpha1.BaseRepositoryConfig{Target: directory},
 					Landscape: &v1alpha1.LandscapeRepositoryConfig{
-						Kind: v1alpha1.KindGitRepository, URL: "https://example.org/repo",
-						Ref: v1alpha1.SourceRef{Branch: new("main")}, Target: directory, BaseLink: directory,
+						URL:              "https://example.org/repo",
+						GitRepositoryRef: &sourcev1.GitRepositoryRef{Branch: "main"}, Target: directory, BaseLink: directory,
 					},
 				}}
 				errors := ValidateLandscapeKitConfiguration(conf)
@@ -87,11 +86,10 @@ var _ = Describe("Validation", func() {
 							Target: "base",
 						},
 						Landscape: &v1alpha1.LandscapeRepositoryConfig{
-							Kind:     v1alpha1.KindGitRepository,
-							URL:      "https://github.com/gardener/gardener-landscape-kit",
-							Ref:      v1alpha1.SourceRef{Branch: new("main")},
-							BaseLink: "base",
-							Target:   "landscape",
+							URL:              "https://github.com/gardener/gardener-landscape-kit",
+							GitRepositoryRef: &sourcev1.GitRepositoryRef{Branch: "main"},
+							BaseLink:         "base",
+							Target:           "landscape",
 						},
 					},
 				}
@@ -107,9 +105,7 @@ var _ = Describe("Validation", func() {
 							Target: "",
 						},
 						Landscape: &v1alpha1.LandscapeRepositoryConfig{
-							Kind:     v1alpha1.KindGitRepository,
 							URL:      "ftp://github.com/gardener/gardener-landscape-kit",
-							Ref:      v1alpha1.SourceRef{},
 							BaseLink: "",
 							Target:   "",
 						},
@@ -119,16 +115,16 @@ var _ = Describe("Validation", func() {
 				errList := ValidateLandscapeKitConfiguration(conf)
 				Expect(errList).To(ConsistOf(
 					PointTo(MatchFields(IgnoreExtras, Fields{
+						"Type":  Equal(field.ErrorTypeRequired),
+						"Field": Equal("repositories.landscape"),
+					})),
+					PointTo(MatchFields(IgnoreExtras, Fields{
 						"Type":  Equal(field.ErrorTypeInvalid),
 						"Field": Equal("repositories.landscape.url"),
 					})),
 					PointTo(MatchFields(IgnoreExtras, Fields{
 						"Type":  Equal(field.ErrorTypeRequired),
 						"Field": Equal("repositories.landscape.baseLink"),
-					})),
-					PointTo(MatchFields(IgnoreExtras, Fields{
-						"Type":  Equal(field.ErrorTypeRequired),
-						"Field": Equal("repositories.landscape.ref"),
 					})),
 				))
 			})
@@ -139,11 +135,10 @@ var _ = Describe("Validation", func() {
 						Repositories: &v1alpha1.RepositoriesConfig{
 							Base: &v1alpha1.BaseRepositoryConfig{Target: "base"},
 							Landscape: &v1alpha1.LandscapeRepositoryConfig{
-								Kind:     v1alpha1.KindGitRepository,
-								URL:      url,
-								BaseLink: "base",
-								Target:   "landscape",
-								Ref:      v1alpha1.SourceRef{Tag: new("v0.0.0")},
+								URL:              url,
+								BaseLink:         "base",
+								Target:           "landscape",
+								GitRepositoryRef: &sourcev1.GitRepositoryRef{Tag: "v0.0.0"},
 							},
 						},
 					}
@@ -202,185 +197,6 @@ var _ = Describe("Validation", func() {
 				)
 			})
 
-			Context("Landscape Kind", func() {
-				test := func(kind v1alpha1.SourceKind, url string, ref v1alpha1.SourceRef) field.ErrorList {
-					conf := &v1alpha1.LandscapeKitConfiguration{
-						Repositories: &v1alpha1.RepositoriesConfig{
-							Base: &v1alpha1.BaseRepositoryConfig{Target: "base"},
-							Landscape: &v1alpha1.LandscapeRepositoryConfig{
-								Kind:     kind,
-								URL:      url,
-								Ref:      ref,
-								BaseLink: "base",
-								Target:   "landscape",
-							},
-						},
-					}
-
-					return ValidateLandscapeKitConfiguration(conf)
-				}
-
-				It("should pass with GitRepository and an http(s)/ssh URL", func() {
-					Expect(test(v1alpha1.KindGitRepository, "https://github.com/gardener/gardener-landscape-kit", v1alpha1.SourceRef{Branch: new("main")})).To(BeEmpty())
-				})
-
-				It("should pass with OCIRepository and an oci URL", func() {
-					Expect(test(v1alpha1.KindOCIRepository, "oci://registry.example.com/landscape", v1alpha1.SourceRef{Tag: new("v1.0.0")})).To(BeEmpty())
-				})
-
-				It("should succeed when kind is not specified (default GitRepository)", func() {
-					Expect(test("", "https://github.com/gardener/gardener-landscape-kit", v1alpha1.SourceRef{Branch: new("main")})).To(BeEmpty())
-				})
-
-				It("should fail when kind is not specified and URL uses a non-Git scheme", func() {
-					for _, badURL := range []string{
-						"ftp://github.com/gardener/gardener-landscape-kit",
-						"oci://registry.example.com/landscape",
-					} {
-						Expect(test("", badURL, v1alpha1.SourceRef{Branch: new("main")})).To(ConsistOf(
-							PointTo(MatchFields(IgnoreExtras, Fields{
-								"Type":  Equal(field.ErrorTypeInvalid),
-								"Field": Equal("repositories.landscape.url"),
-							})),
-						))
-					}
-				})
-
-				It("should fail with an unsupported kind", func() {
-					Expect(test("HelmRepository", "https://github.com/gardener/gardener-landscape-kit", v1alpha1.SourceRef{Branch: new("main")})).To(ConsistOf(
-						PointTo(MatchFields(IgnoreExtras, Fields{
-							"Type":     Equal(field.ErrorTypeNotSupported),
-							"Field":    Equal("repositories.landscape.kind"),
-							"BadValue": Equal(v1alpha1.SourceKind("HelmRepository")),
-						})),
-					))
-				})
-
-				It("should fail with GitRepository and an oci URL", func() {
-					Expect(test(v1alpha1.KindGitRepository, "oci://registry.example.com/landscape", v1alpha1.SourceRef{Branch: new("main")})).To(ConsistOf(
-						PointTo(MatchFields(IgnoreExtras, Fields{
-							"Type":  Equal(field.ErrorTypeInvalid),
-							"Field": Equal("repositories.landscape.url"),
-						})),
-					))
-				})
-
-				It("should fail with OCIRepository and an http URL", func() {
-					Expect(test(v1alpha1.KindOCIRepository, "https://registry.example.com/landscape", v1alpha1.SourceRef{Tag: new("v1.0.0")})).To(ConsistOf(
-						PointTo(MatchFields(IgnoreExtras, Fields{
-							"Type":  Equal(field.ErrorTypeInvalid),
-							"Field": Equal("repositories.landscape.url"),
-						})),
-					))
-				})
-
-				It("should fail with OCIRepository and a branch ref", func() {
-					Expect(test(v1alpha1.KindOCIRepository, "oci://registry.example.com/landscape", v1alpha1.SourceRef{Branch: new("main")})).To(ConsistOf(
-						PointTo(MatchFields(IgnoreExtras, Fields{
-							"Type":  Equal(field.ErrorTypeForbidden),
-							"Field": Equal("repositories.landscape.ref.branch"),
-						})),
-					))
-				})
-			})
-
-			Context("Landscape Reference", func() {
-				test := func(ref v1alpha1.SourceRef) field.ErrorList {
-					conf := &v1alpha1.LandscapeKitConfiguration{
-						Repositories: &v1alpha1.RepositoriesConfig{
-							Base: &v1alpha1.BaseRepositoryConfig{Target: "base"},
-							Landscape: &v1alpha1.LandscapeRepositoryConfig{
-								Kind:     v1alpha1.KindGitRepository,
-								URL:      "https://github.com/gardener/gardener-landscape-kit",
-								Ref:      ref,
-								BaseLink: "base",
-								Target:   "landscape",
-							},
-						},
-					}
-
-					return ValidateLandscapeKitConfiguration(conf)
-				}
-
-				It("should pass with valid refs", func() {
-					for _, ref := range []v1alpha1.SourceRef{
-						{Branch: new("main")},
-						{Branch: new("release/v1.10")},
-						{Branch: new("feat/my_branch-1.0")},
-						{Tag: new("v1.0.0")},
-						{Tag: new("v1.0.0-rc.1+build.123")},
-						{Commit: new("abc123def456")},
-						{Commit: new("0123456789ABCDEF")},
-					} {
-						Expect(test(ref)).To(BeEmpty(), fmt.Sprintf("Git ref %+v should be valid", ref))
-					}
-				})
-
-				It("should fail with empty refs", func() {
-					for _, refAndField := range []struct {
-						ref   v1alpha1.SourceRef
-						field string
-					}{
-						{v1alpha1.SourceRef{Branch: new("")}, "repositories.landscape.ref.branch"},
-						{v1alpha1.SourceRef{Tag: new("")}, "repositories.landscape.ref.tag"},
-						{v1alpha1.SourceRef{Commit: new("")}, "repositories.landscape.ref.commit"},
-					} {
-						Expect(test(refAndField.ref)).To(ConsistOf(
-							PointTo(MatchFields(IgnoreExtras, Fields{
-								"Type":  Equal(field.ErrorTypeInvalid),
-								"Field": Equal(refAndField.field),
-							}))))
-					}
-				})
-
-				DescribeTable("should reject unsafe or malformed ref values", func(payload string) {
-					for _, refAndField := range []struct {
-						ref   v1alpha1.SourceRef
-						field string
-					}{
-						{v1alpha1.SourceRef{Branch: new(payload)}, "repositories.landscape.ref.branch"},
-						{v1alpha1.SourceRef{Tag: new(payload)}, "repositories.landscape.ref.tag"},
-						{v1alpha1.SourceRef{Commit: new(payload)}, "repositories.landscape.ref.commit"},
-					} {
-						Expect(test(refAndField.ref)).To(ConsistOf(
-							PointTo(MatchFields(IgnoreExtras, Fields{
-								"Type":  Equal(field.ErrorTypeInvalid),
-								"Field": Equal(refAndField.field),
-							}))))
-					}
-				},
-					Entry("YAML document injection via LF", "v1.0.0\n---\nkind: ClusterRoleBinding"),
-					Entry("YAML document injection via CRLF", "v1.0.0\r\n---\nkind: Secret"),
-					Entry("Unicode NEL", "v1.0.0\u0085injected"),
-					Entry("Unicode line separator", "v1.0.0\u2028---\u2028kind: Secret"),
-					Entry("Unicode paragraph separator", "v1.0.0\u2029injected"),
-					Entry("NUL byte", "v1.0.0\x00"),
-					Entry("tab character", "v1.0.0\tbad"),
-					Entry("YAML comment", "v1.0.0 #comment"),
-					Entry("YAML mapping colon", "v1.0.0: injected"),
-					Entry("double quotes", `v1.0.0"injected"`),
-					Entry("single quotes", "v1.0.0'injected'"),
-					Entry("backslash", `v1.0.0\injected`),
-					Entry("YAML flow mapping", "{v1.0.0}"),
-					Entry("YAML flow sequence", "[v1.0.0]"),
-					Entry("leading dash / document separator", "---"),
-					Entry("parent traversal", "release/.."),
-					Entry("double slash", "release//v1"),
-					Entry("leading slash", "/main"),
-					Entry("trailing slash", "main/"),
-					Entry("leading dot", ".hidden"),
-					Entry("trailing dot", "v1.0.0."),
-				)
-
-				It("should reject non-hexadecimal commit SHAs", func() {
-					Expect(test(v1alpha1.SourceRef{Commit: new("v1.0.0")})).To(ConsistOf(
-						PointTo(MatchFields(IgnoreExtras, Fields{
-							"Type":  Equal(field.ErrorTypeInvalid),
-							"Field": Equal("repositories.landscape.ref.commit"),
-						}))))
-				})
-			})
-
 			Context("Landscape Repository Refs", func() {
 				const (
 					validGitURL = "https://github.com/gardener/gardener-landscape-kit"
@@ -399,6 +215,20 @@ var _ = Describe("Validation", func() {
 					}
 					return ValidateLandscapeKitConfiguration(conf)
 				}
+
+				It("should fail when neither gitRepositoryRef nor ociRepositoryRef is specified", func() {
+					errList := validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
+						URL:      validGitURL,
+						BaseLink: "base",
+						Target:   "landscape",
+					})
+					Expect(errList).To(ConsistOf(
+						PointTo(MatchFields(IgnoreExtras, Fields{
+							"Type":  Equal(field.ErrorTypeRequired),
+							"Field": Equal("repositories.landscape"),
+						})),
+					))
+				})
 
 				It("should reject setting both gitRepositoryRef and ociRepositoryRef", func() {
 					errList := validateLandscape(&v1alpha1.LandscapeRepositoryConfig{
@@ -720,11 +550,10 @@ var _ = Describe("Validation", func() {
 						Repositories: &v1alpha1.RepositoriesConfig{
 							Base: &v1alpha1.BaseRepositoryConfig{Target: baseTarget},
 							Landscape: &v1alpha1.LandscapeRepositoryConfig{
-								Kind:     v1alpha1.KindGitRepository,
-								URL:      "https://github.com/gardener/gardener-landscape-kit",
-								Ref:      v1alpha1.SourceRef{Tag: new("v1.0.0")},
-								BaseLink: baseLink,
-								Target:   landscapeTarget,
+								URL:              "https://github.com/gardener/gardener-landscape-kit",
+								GitRepositoryRef: &sourcev1.GitRepositoryRef{Tag: "v1.0.0"},
+								BaseLink:         baseLink,
+								Target:           landscapeTarget,
 							},
 						},
 					}
