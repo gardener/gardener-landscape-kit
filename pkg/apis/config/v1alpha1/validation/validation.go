@@ -160,7 +160,7 @@ func validateSourceRef(ref *configv1alpha1.SourceRef, fldPath *field.Path) field
 	}
 
 	if ref.Commit != nil {
-		if err := validateSourceRefValue("commit", *ref.Commit); err != nil {
+		if err := validateSourceRefValue("commit SHA", *ref.Commit); err != nil {
 			allErrs = append(allErrs, field.Invalid(fldPath.Child("commit"), *ref.Commit, err.Error()))
 		}
 	}
@@ -212,7 +212,7 @@ func validateSourceRefValue(key, value string) error {
 	}
 
 	switch key {
-	case "commit":
+	case "commit SHA":
 		if !commitSHARegex.MatchString(value) {
 			return fmt.Errorf("commit SHA must contain only hexadecimal characters")
 		}
