@@ -283,14 +283,14 @@ data: {}
 		sourceKey := client.ObjectKey{Name: "flux-system", Namespace: "flux-system"}
 		requestedAt := time.Now().Format(time.RFC3339Nano)
 
-		sourceKind := v1alpha1.KindGitRepository
-		if config.Repositories != nil && config.Repositories.Landscape != nil && config.Repositories.Landscape.Kind != "" {
-			sourceKind = config.Repositories.Landscape.Kind
+		sourceKind := sourcev1.GitRepositoryKind
+		if config.Repositories != nil && config.Repositories.Landscape != nil && config.Repositories.Landscape.OCIRepositoryRef != nil {
+			sourceKind = sourcev1.OCIRepositoryKind
 		}
 
 		By("Annotating source to trigger reconciliation")
 		switch sourceKind {
-		case v1alpha1.KindOCIRepository:
+		case sourcev1.OCIRepositoryKind:
 			src := &sourcev1.OCIRepository{}
 			Expect(runtimeClusterClient.Client().Get(ctx, sourceKey, src)).To(Succeed())
 			metav1.SetMetaDataAnnotation(&src.ObjectMeta, fluxmeta.ReconcileRequestAnnotation, requestedAt)

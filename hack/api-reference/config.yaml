@@ -24,3 +24,9 @@ render:
     - name: IntOrString
       package: k8s.io/apimachinery/pkg/util/intstr
       link: https://pkg.go.dev/k8s.io/apimachinery/pkg/util/intstr#IntOrString
+    - name: GitRepositoryRef
+      package: github.com/fluxcd/source-controller/api/v1
+      link: https://pkg.go.dev/github.com/fluxcd/source-controller/api/v1#GitRepositoryRef
+    - name: OCIRepositoryRef
+      package: github.com/fluxcd/source-controller/api/v1
+      link: https://pkg.go.dev/github.com/fluxcd/source-controller/api/v1#OCIRepositoryRef

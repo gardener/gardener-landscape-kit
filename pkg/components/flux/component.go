@@ -8,6 +8,7 @@ import (
 	"embed"
 	"path"
 
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/gardener/gardener/pkg/utils"
 
 	"github.com/gardener/gardener-landscape-kit/componentvector"
@@ -65,17 +66,26 @@ func (c *component) GenerateLandscape(_ components.Context, options components.L
 }
 
 func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions) error {
-	ref := opts.GetLandscapeRef()
-	sourceRef := map[string]string{}
-	switch {
-	case ref.Commit != nil:
-		sourceRef["commit"] = *ref.Commit
-	case ref.Tag != nil:
-		sourceRef["tag"] = *ref.Tag
-	case ref.Branch != nil:
-		sourceRef["branch"] = *ref.Branch
+	var (
+		gitRef sourcev1.GitRepositoryRef
+		ociRef sourcev1.OCIRepositoryRef
+	)
+
+	switch opts.GetSourceKind() {
+	case sourcev1.OCIRepositoryKind:
+		if ref := opts.GetOCIRepositoryRef(); ref != nil {
+			ociRef = *ref
+		}
+		if ociRef == (sourcev1.OCIRepositoryRef{}) {
+			ociRef.Tag = "latest"
+		}
 	default:
-		sourceRef["branch"] = "main"
+		if ref := opts.GetGitRepositoryRef(); ref != nil {
+			gitRef = *ref
+		}
+		if gitRef == (sourcev1.GitRepositoryRef{}) {
+			gitRef.Branch = "main"
+		}
 	}
 
 	directory := opts.GetComponentTargetDirectory()
@@ -87,11 +97,12 @@ func (c *component) writeLandscapeTemplateFiles(opts components.LandscapeOptions
 	}
 
 	values := utils.MergeMaps(cvValues, map[string]any{
-		"sourceKind":      opts.GetSourceKind(),
-		"source_url":      opts.GetLandscapeURL(),
-		"source_ref":      sourceRef,
-		"flux_path":       fluxPath,
-		"components_path": path.Join(opts.GetRelativeLandscapePath(), components.DirName),
+		"sourceKind":       opts.GetSourceKind(),
+		"source_url":       opts.GetLandscapeURL(),
+		"gitRepositoryRef": gitRef,
+		"ociRepositoryRef": ociRef,
+		"flux_path":        fluxPath,
+		"components_path":  path.Join(opts.GetRelativeLandscapePath(), components.DirName),
 	})
 
 	objects, err := files.RenderTemplateFiles(landscapeTemplates, landscapeTemplateDir, values)

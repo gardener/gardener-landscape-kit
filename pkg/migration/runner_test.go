@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"path/filepath"
 
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -75,14 +76,17 @@ type fakeLandscapeOptions struct {
 }
 
 func (o *fakeLandscapeOptions) GetLandscapeURL() string { return "" }
-func (o *fakeLandscapeOptions) GetLandscapeRef() configv1alpha1.SourceRef {
-	return configv1alpha1.SourceRef{}
+func (o *fakeLandscapeOptions) GetGitRepositoryRef() *sourcev1.GitRepositoryRef {
+	return nil
 }
-func (o *fakeLandscapeOptions) GetRelativeBasePath() string              { return "" }
-func (o *fakeLandscapeOptions) GetBaseLink() string                      { return "" }
-func (o *fakeLandscapeOptions) GetRelativeLandscapePath() string         { return "" }
-func (o *fakeLandscapeOptions) GetRelativeBaseComponentPath() string     { return "" }
-func (o *fakeLandscapeOptions) GetSourceKind() configv1alpha1.SourceKind { return "" }
+func (o *fakeLandscapeOptions) GetOCIRepositoryRef() *sourcev1.OCIRepositoryRef {
+	return nil
+}
+func (o *fakeLandscapeOptions) GetRelativeBasePath() string          { return "" }
+func (o *fakeLandscapeOptions) GetBaseLink() string                  { return "" }
+func (o *fakeLandscapeOptions) GetRelativeLandscapePath() string     { return "" }
+func (o *fakeLandscapeOptions) GetRelativeBaseComponentPath() string { return "" }
+func (o *fakeLandscapeOptions) GetSourceKind() string                { return "" }
 
 // newFakeContext wraps a single component context under the given name.
 func newFakeContext(name string, compCtx components.ComponentContext) *fakeContext {

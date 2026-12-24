@@ -12,11 +12,11 @@ repositories:
     componentsFiles:
     - components.yaml
   landscape:
-    ref:
-      # branch: main
+  # gitRepositoryRef:
+  #   branch: main
+    ociRepositoryRef:
       tag: main
     baseLink: ./base
-    kind: OCIRepository
     url: oci://glk-registry.local.gardener.cloud:6001/landscape
     # url: http://gitops:testtest@git.local.gardener.cloud:6080/gitops/test-landscape.git
 components:
