@@ -25,7 +25,7 @@ jobs:
       # The federation service must authorize this workflow to use the GitHub App.
       - name: Authenticate with GitHub App
         id: github-auth
-        uses: gardener/cc-utils/.github/actions/github-auth@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+        uses: gardener/cc-utils/.github/actions/github-auth@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
         with:
           token-server: ${{ vars.FEDERATED_GITHUB_ACCESS_TOKEN_SERVER }}
           repositories: ${{ github.event.repository.name }}
@@ -102,7 +102,7 @@ jobs:
 
       - name: Create signed commit
         if: steps.branch.outputs.needs-commit == 'true'
-        uses: gardener/cc-utils/.github/actions/signed-commit@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+        uses: gardener/cc-utils/.github/actions/signed-commit@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
         with:
           token: ${{ steps.github-auth.outputs.token }}
           branch: ${{ steps.branch.outputs.branch }}
