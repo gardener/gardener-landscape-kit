@@ -31,7 +31,7 @@ on:
 
 jobs:
   prepare:
-    uses: gardener/cc-utils/.github/workflows/prepare.yaml@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+    uses: gardener/cc-utils/.github/workflows/prepare.yaml@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
     with:
       mode: ${{ inputs.mode }}
       version-operation: ${{ inputs.release-version }}
@@ -52,8 +52,8 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
-      - uses: gardener/cc-utils/.github/actions/setup-git-identity@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+      - uses: gardener/cc-utils/.github/actions/trusted-checkout@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
+      - uses: gardener/cc-utils/.github/actions/setup-git-identity@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
       - uses: ./.github/actions/setup-go
       - name: run-verify
         shell: bash
@@ -64,7 +64,7 @@ jobs:
           tar czf /tmp/blobs.d/gosec-report.tar.gz gosec-report.sarif
           tar czf /tmp/blobs.d/verify-log.tar.gz -C /tmp/blobs.d verify-log.txt
       - name: add-tests-report-to-component-descriptor
-        uses: gardener/cc-utils/.github/actions/export-ocm-fragments@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+        uses: gardener/cc-utils/.github/actions/export-ocm-fragments@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
         with:
           blobs-directory: /tmp/blobs.d
           ocm-resources: |
@@ -129,11 +129,11 @@ jobs:
             archive_suffix: .zip
     runs-on: ${{ matrix.args.runner }}
     steps:
-      - uses: gardener/cc-utils/.github/actions/trusted-checkout@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+      - uses: gardener/cc-utils/.github/actions/trusted-checkout@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
       - uses: ./.github/actions/setup-go
       - name: import-release-commit
         if: ${{ inputs.commit-objects-artefact != '' }}
-        uses: gardener/cc-utils/.github/actions/import-commit@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+        uses: gardener/cc-utils/.github/actions/import-commit@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
         with:
           commit-objects-artefact: ${{ inputs.commit-objects-artefact }}
           after-import: rebase
@@ -176,7 +176,7 @@ jobs:
           fi
 
           rm -f "${outpath}"
-      - uses: gardener/cc-utils/.github/actions/export-ocm-fragments@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+      - uses: gardener/cc-utils/.github/actions/export-ocm-fragments@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
         with:
           blobs-directory: /tmp/blobs.d
           ocm-resources: |
@@ -193,7 +193,7 @@ jobs:
 
   oci-images:
     name: Build OCI-Images
-    uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@08c267ab981b54225f5958b53ffe6970054f241c # 1.2895.0
+    uses: gardener/cc-utils/.github/workflows/oci-ocm.yaml@d7531218c93c14a778ca42047ef31a43b0ff80da # 1.2900.0
     needs:
     - prepare
     - tests
