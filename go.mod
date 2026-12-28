@@ -26,7 +26,7 @@ require (
 	k8s.io/cli-runtime v0.37.4
 	k8s.io/client-go v0.37.4
 	k8s.io/component-base v0.37.4
-	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
+	k8s.io/utils v0.0.0-20261228143213-df350c747765
 	ocm.software/open-component-model/bindings/go v0.27.0
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/kustomize/api v0.21.2
