@@ -93,6 +93,7 @@ check: $(GOIMPORTS) $(GOLANGCI_LINT) $(YQ)
 	@GARDENER_HACK_DIR=$(GARDENER_HACK_DIR) hack/skaffold-deps.sh check
 	@hack/check-component-yaml.sh
 	@bash test/actions/glk.sh
+	@bash test/install/install.sh
 
 .PHONY: update-skaffold-deps
 update-skaffold-deps:
