@@ -87,7 +87,6 @@ var _ = Describe("Flux Component Generation", func() {
 		config = &v1alpha1.LandscapeKitConfiguration{
 			Repositories: &v1alpha1.RepositoriesConfig{
 				Landscape: &v1alpha1.LandscapeRepositoryConfig{
-					Kind:   v1alpha1.KindGitRepository,
 					URL:    repoURL,
 					Target: relativeLandscapePath,
 				},
@@ -185,8 +184,8 @@ var _ = Describe("Flux Component Generation", func() {
 			})
 
 			It("should contain the correct repository URL, path and branch", func() {
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Branch: new("develop"),
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					Branch: "develop",
 				}
 				opts = buildOpts()
 
@@ -196,19 +195,41 @@ var _ = Describe("Flux Component Generation", func() {
 			})
 
 			It("should contain the correct repository URL, path and tag", func() {
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Tag: new("v1.0.0"),
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					Tag: "v1.0.0",
 				}
 				opts = buildOpts()
 
 				test(opts, "GitRepository", MatchFields(IgnoreExtras, Fields{
 					"Tag": Equal("v1.0.0"),
+				}))
+			})
+
+			It("should contain the correct repository URL, path and semver", func() {
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					SemVer: ">=1.0.0 <2.0.0",
+				}
+				opts = buildOpts()
+
+				test(opts, "GitRepository", MatchFields(IgnoreExtras, Fields{
+					"SemVer": Equal(">=1.0.0 <2.0.0"),
+				}))
+			})
+
+			It("should contain the correct repository URL, path and name", func() {
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					Name: "refs/heads/main",
+				}
+				opts = buildOpts()
+
+				test(opts, "GitRepository", MatchFields(IgnoreExtras, Fields{
+					"Name": Equal("refs/heads/main"),
 				}))
 			})
 
 			It("should contain the correct repository URL, path and commit", func() {
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Commit: new("a1b2c3d4"),
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					Commit: "a1b2c3d4",
 				}
 				opts = buildOpts()
 
@@ -217,35 +238,22 @@ var _ = Describe("Flux Component Generation", func() {
 				}))
 			})
 
-			It("should contain prefer the branch configuration", func() {
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Branch: new("develop"),
-					Tag:    new("v1.0.0"),
+			It("should render both branch and commit when both are configured", func() {
+				config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{
+					Branch: "develop",
+					Commit: "a1b2c3d4",
 				}
 				opts = buildOpts()
 
 				test(opts, "GitRepository", MatchFields(IgnoreExtras, Fields{
-					"Tag": Equal("v1.0.0"),
-				}))
-			})
-
-			It("should contain prefer the commit configuration", func() {
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Branch: new("develop"),
-					Tag:    new("v1.0.0"),
-					Commit: new("a1b2c3d4"),
-				}
-				opts = buildOpts()
-
-				test(opts, "GitRepository", MatchFields(IgnoreExtras, Fields{
+					"Branch": Equal("develop"),
 					"Commit": Equal("a1b2c3d4"),
 				}))
 			})
 
-			It("should generate an OCIRepository source with a tag when kind is OCIRepository", func() {
-				config.Repositories.Landscape.Kind = v1alpha1.KindOCIRepository
-				config.Repositories.Landscape.Ref = v1alpha1.SourceRef{
-					Tag: new("v1.0.0"),
+			It("should generate an OCIRepository source with a tag when ociRepositoryRef is set", func() {
+				config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{
+					Tag: "v1.0.0",
 				}
 				opts = buildOpts()
 
@@ -254,7 +262,41 @@ var _ = Describe("Flux Component Generation", func() {
 				}))
 			})
 
-			DescribeTable("should keep ref payloads literal without injecting YAML documents during generation and merge", func(sourceKind v1alpha1.SourceKind, refKey string, setRef func(*v1alpha1.SourceRef, string)) {
+			It("should generate an OCIRepository source with a digest", func() {
+				const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+				config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{
+					Digest: digest,
+				}
+				opts = buildOpts()
+
+				test(opts, "OCIRepository", MatchFields(IgnoreExtras, Fields{
+					"Digest": Equal(digest),
+				}))
+			})
+
+			It("should generate an OCIRepository source with semver and semverFilter", func() {
+				config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{
+					SemVer:       ">=1.0.0 <2.0.0",
+					SemverFilter: `^v[0-9]+\.[0-9]+\.[0-9]+$`,
+				}
+				opts = buildOpts()
+
+				test(opts, "OCIRepository", MatchFields(IgnoreExtras, Fields{
+					"SemVer":       Equal(">=1.0.0 <2.0.0"),
+					"SemverFilter": Equal(`^v[0-9]+\.[0-9]+\.[0-9]+$`),
+				}))
+			})
+
+			It("should default to latest tag when ociRepositoryRef is empty", func() {
+				config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{}
+				opts = buildOpts()
+
+				test(opts, "OCIRepository", MatchFields(IgnoreExtras, Fields{
+					"Tag": Equal("latest"),
+				}))
+			})
+
+			DescribeTable("should keep ref payloads literal without injecting YAML documents during generation", func(sourceKind, refKey string, setRef func(*v1alpha1.LandscapeRepositoryConfig, string)) {
 				payloads := []string{
 					"v1.0.0\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: injected\n---\npadding: true",
 					"v1.0.0\r\n---\nkind: Secret",
@@ -264,9 +306,9 @@ var _ = Describe("Flux Component Generation", func() {
 
 				for _, payload := range payloads {
 					fs = afero.Afero{Fs: afero.NewMemMapFs()}
-					config.Repositories.Landscape.Kind = sourceKind
-					config.Repositories.Landscape.Ref = v1alpha1.SourceRef{}
-					setRef(&config.Repositories.Landscape.Ref, payload)
+					config.Repositories.Landscape.GitRepositoryRef = nil
+					config.Repositories.Landscape.OCIRepositoryRef = nil
+					setRef(config.Repositories.Landscape, payload)
 					opts = buildOpts()
 
 					component, err := NewComponent()
@@ -284,19 +326,42 @@ var _ = Describe("Flux Component Generation", func() {
 					var extra any
 					Expect(decoder.Decode(&extra)).To(MatchError(io.EOF))
 
-					Expect(sourceDoc["kind"]).To(Equal(string(sourceKind)))
+					Expect(sourceDoc["kind"]).To(Equal(sourceKind))
 					Expect(kustomizationDoc["kind"]).To(Equal("Kustomization"))
 					specRef := sourceDoc["spec"].(map[string]any)["ref"].(map[string]any)
 					Expect(specRef).To(Equal(map[string]any{refKey: payload}))
 				}
 			},
-				Entry("GitRepository tag", v1alpha1.KindGitRepository, "tag", func(r *v1alpha1.SourceRef, v string) { r.Tag = &v }),
-				Entry("GitRepository branch", v1alpha1.KindGitRepository, "branch", func(r *v1alpha1.SourceRef, v string) { r.Branch = &v }),
-				Entry("GitRepository commit", v1alpha1.KindGitRepository, "commit", func(r *v1alpha1.SourceRef, v string) { r.Commit = &v }),
-				Entry("OCIRepository tag", v1alpha1.KindOCIRepository, "tag", func(r *v1alpha1.SourceRef, v string) { r.Tag = &v }),
+				Entry("GitRepository branch", sourcev1.GitRepositoryKind, "branch", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.GitRepositoryRef = &sourcev1.GitRepositoryRef{Branch: v}
+				}),
+				Entry("GitRepository tag", sourcev1.GitRepositoryKind, "tag", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.GitRepositoryRef = &sourcev1.GitRepositoryRef{Tag: v}
+				}),
+				Entry("GitRepository semver", sourcev1.GitRepositoryKind, "semver", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.GitRepositoryRef = &sourcev1.GitRepositoryRef{SemVer: v}
+				}),
+				Entry("GitRepository name", sourcev1.GitRepositoryKind, "name", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.GitRepositoryRef = &sourcev1.GitRepositoryRef{Name: v}
+				}),
+				Entry("GitRepository commit", sourcev1.GitRepositoryKind, "commit", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.GitRepositoryRef = &sourcev1.GitRepositoryRef{Commit: v}
+				}),
+				Entry("OCIRepository digest", sourcev1.OCIRepositoryKind, "digest", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{Digest: v}
+				}),
+				Entry("OCIRepository semver", sourcev1.OCIRepositoryKind, "semver", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{SemVer: v}
+				}),
+				Entry("OCIRepository semverFilter", sourcev1.OCIRepositoryKind, "semverFilter", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{SemverFilter: v}
+				}),
+				Entry("OCIRepository tag", sourcev1.OCIRepositoryKind, "tag", func(l *v1alpha1.LandscapeRepositoryConfig, v string) {
+					l.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{Tag: v}
+				}),
 			)
 
-			DescribeTable("should keep source URL payloads literal without injecting YAML documents during generation and merge", func(sourceKind v1alpha1.SourceKind) {
+			DescribeTable("should keep source URL payloads literal without injecting YAML documents during generation", func(sourceKind string) {
 				payloads := []string{
 					"https://example.org/repo\n---\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: injected\n---\npadding: true",
 					"https://example.org/repo\r\n---\nkind: Secret",
@@ -306,9 +371,14 @@ var _ = Describe("Flux Component Generation", func() {
 
 				for _, payload := range payloads {
 					fs = afero.Afero{Fs: afero.NewMemMapFs()}
-					config.Repositories.Landscape.Kind = sourceKind
 					config.Repositories.Landscape.URL = payload
-					config.Repositories.Landscape.Ref = v1alpha1.SourceRef{Tag: new("v1.0.0")}
+					config.Repositories.Landscape.GitRepositoryRef = nil
+					config.Repositories.Landscape.OCIRepositoryRef = nil
+					if sourceKind == sourcev1.OCIRepositoryKind {
+						config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{Tag: "v1.0.0"}
+					} else {
+						config.Repositories.Landscape.GitRepositoryRef = &sourcev1.GitRepositoryRef{Tag: "v1.0.0"}
+					}
 					opts = buildOpts()
 
 					component, err := NewComponent()
@@ -326,13 +396,13 @@ var _ = Describe("Flux Component Generation", func() {
 					var extra any
 					Expect(decoder.Decode(&extra)).To(MatchError(io.EOF))
 
-					Expect(sourceDoc["kind"]).To(Equal(string(sourceKind)))
+					Expect(sourceDoc["kind"]).To(Equal(sourceKind))
 					Expect(kustomizationDoc["kind"]).To(Equal("Kustomization"))
 					Expect(sourceDoc["spec"].(map[string]any)["url"]).To(Equal(payload))
 				}
 			},
-				Entry("GitRepository", v1alpha1.KindGitRepository),
-				Entry("OCIRepository", v1alpha1.KindOCIRepository),
+				Entry("GitRepository", sourcev1.GitRepositoryKind),
+				Entry("OCIRepository", sourcev1.OCIRepositoryKind),
 			)
 		})
 

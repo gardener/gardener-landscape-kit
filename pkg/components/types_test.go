@@ -5,6 +5,7 @@
 package components_test
 
 import (
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/go-logr/logr"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -423,8 +424,8 @@ var _ = Describe("Types", func() {
 						Base: &v1alpha1.BaseRepositoryConfig{Target: "content"},
 						Landscape: &v1alpha1.LandscapeRepositoryConfig{
 							URL: "https://github.com/example/repo.git",
-							Ref: v1alpha1.SourceRef{
-								Branch: new("main"),
+							GitRepositoryRef: &sourcev1.GitRepositoryRef{
+								Branch: "main",
 							},
 							BaseLink: "base",
 							Target:   "landscape",
@@ -446,12 +447,28 @@ var _ = Describe("Types", func() {
 			})
 		})
 
-		Describe("#GetLandscapeRef", func() {
-			It("should return the landscape repository ref", func() {
+		Describe("#GetGitRepositoryRef", func() {
+			It("should return the landscape git repository ref", func() {
 				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
 
 				Expect(err).NotTo(HaveOccurred())
-				Expect(landscapeOpts.GetLandscapeRef()).To(Equal(opts.Config.Repositories.Landscape.Ref))
+				Expect(landscapeOpts.GetGitRepositoryRef()).To(Equal(opts.Config.Repositories.Landscape.GitRepositoryRef))
+				Expect(landscapeOpts.GetOCIRepositoryRef()).To(BeNil())
+				Expect(landscapeOpts.GetSourceKind()).To(Equal(sourcev1.GitRepositoryKind))
+			})
+		})
+
+		Describe("#GetOCIRepositoryRef", func() {
+			It("should return the landscape OCI repository ref and deduce OCIRepository kind", func() {
+				opts.Config.Repositories.Landscape.GitRepositoryRef = nil
+				opts.Config.Repositories.Landscape.OCIRepositoryRef = &sourcev1.OCIRepositoryRef{Tag: "v1.0.0"}
+
+				landscapeOpts, err := components.NewRepositoryLandscapeOptions(opts, fs)
+
+				Expect(err).NotTo(HaveOccurred())
+				Expect(landscapeOpts.GetOCIRepositoryRef()).To(Equal(opts.Config.Repositories.Landscape.OCIRepositoryRef))
+				Expect(landscapeOpts.GetGitRepositoryRef()).To(BeNil())
+				Expect(landscapeOpts.GetSourceKind()).To(Equal(sourcev1.OCIRepositoryKind))
 			})
 		})
 
@@ -489,8 +506,8 @@ var _ = Describe("Types", func() {
 							Base: &v1alpha1.BaseRepositoryConfig{Target: "./"},
 							Landscape: &v1alpha1.LandscapeRepositoryConfig{
 								URL: "https://github.com/example/repo.git",
-								Ref: v1alpha1.SourceRef{
-									Branch: new("main"),
+								GitRepositoryRef: &sourcev1.GitRepositoryRef{
+									Branch: "main",
 								},
 								BaseLink: "base",
 								Target:   "landscape",
@@ -508,7 +525,9 @@ var _ = Describe("Types", func() {
 				Expect(result.GetRepoRoot()).To(Equal("/path/to/target"))
 				Expect(result.GetFilesystem()).To(Equal(files.WithWriteRoot(fs, result.GetRepoRoot())))
 				Expect(result.GetLandscapeURL()).To(Equal("https://github.com/example/repo.git"))
-				Expect(result.GetLandscapeRef()).To(Equal(opts.Config.Repositories.Landscape.Ref))
+				Expect(result.GetGitRepositoryRef()).To(Equal(opts.Config.Repositories.Landscape.GitRepositoryRef))
+				Expect(result.GetOCIRepositoryRef()).To(BeNil())
+				Expect(result.GetSourceKind()).To(Equal(sourcev1.GitRepositoryKind))
 				Expect(result.GetRelativeBasePath()).To(Equal("base"))
 				Expect(result.GetRelativeLandscapePath()).To(Equal("landscape"))
 			})

@@ -119,7 +119,7 @@ resources:
 - extension.yaml
 EOF
 
-  sourceKind=$(yq .repositories.landscape.kind ${WORK_DIR}/base/landscapekitconfiguration.yaml)
+  sourceKind=$(yq 'if .repositories.landscape.ociRepositoryRef != null then "OCIRepository" else "GitRepository" end' "${WORK_DIR}/base/landscapekitconfiguration.yaml")
 
   cat <<EOF > "${componentDir}/flux-kustomization.yaml"
 apiVersion: kustomize.toolkit.fluxcd.io/v1

@@ -20,11 +20,14 @@ kind: LandscapeKitConfiguration
 #     - components.yaml
 #     - custom-components.yaml
 #   landscape:
-#     kind: GitRepository # or OCIRepository
 #     url: https://github.com/<org>/<repo> # or: oci://<oci-registry-url>/<repo-name>
-#     ref:
-#       branch: <branch-name> # only for GitRepository
+#     # Specify either gitRepositoryRef or ociRepositoryRef (mutually exclusive).
+#     gitRepositoryRef:
+#       branch: <branch-name>
 #       tag: <tag-name>
+#     ociRepositoryRef:
+#       tag: <tag-name>
+#       digest: sha256:<hex-digest>
 #     baseLink: ./
 #     target: ./
 #     componentsFiles:

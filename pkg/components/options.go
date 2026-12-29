@@ -11,6 +11,7 @@ import (
 	"path"
 	"path/filepath"
 
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/go-logr/logr"
 	"github.com/spf13/afero"
 	"k8s.io/apimachinery/pkg/util/validation/field"
@@ -45,10 +46,12 @@ type RepositoryOptions interface {
 
 // LandscapeSettings contains repository-relative landscape information shared by resolution and generation.
 type LandscapeSettings interface {
-	// GetLandscapeURL returns the URL of the landscape git repository.
+	// GetLandscapeURL returns the URL of the landscape repository.
 	GetLandscapeURL() string
-	// GetLandscapeRef returns the git reference of the landscape repository.
-	GetLandscapeRef() configv1alpha1.SourceRef
+	// GetGitRepositoryRef returns the Git reference of the landscape repository, if configured.
+	GetGitRepositoryRef() *sourcev1.GitRepositoryRef
+	// GetOCIRepositoryRef returns the OCI reference of the landscape repository, if configured.
+	GetOCIRepositoryRef() *sourcev1.OCIRepositoryRef
 	// GetRelativeBasePath returns the landscape-side path to the base content, i.e. baseLink joined with base.target.
 	GetRelativeBasePath() string
 	// GetBaseLink returns the landscape-side mount path of the base repository.
@@ -57,7 +60,7 @@ type LandscapeSettings interface {
 	// landscape directory within the landscape repository.
 	GetRelativeLandscapePath() string
 	// GetSourceKind returns the kind of Flux artifact source (GitRepository, OCIRepository).
-	GetSourceKind() configv1alpha1.SourceKind
+	GetSourceKind() string
 }
 
 // RepositoryLandscapeOptions contains repository-wide settings for landscape generation.
@@ -249,14 +252,19 @@ type landscapeOptions struct {
 	baseTarget string
 }
 
-// GetLandscapeURL returns the URL of the landscape git repository.
+// GetLandscapeURL returns the URL of the landscape repository.
 func (l *landscapeOptions) GetLandscapeURL() string {
 	return l.landscape.URL
 }
 
-// GetLandscapeRef returns the git reference of the landscape repository.
-func (l *landscapeOptions) GetLandscapeRef() configv1alpha1.SourceRef {
-	return l.landscape.Ref
+// GetGitRepositoryRef returns the Git reference of the landscape repository, if configured.
+func (l *landscapeOptions) GetGitRepositoryRef() *sourcev1.GitRepositoryRef {
+	return l.landscape.GitRepositoryRef
+}
+
+// GetOCIRepositoryRef returns the OCI reference of the landscape repository, if configured.
+func (l *landscapeOptions) GetOCIRepositoryRef() *sourcev1.OCIRepositoryRef {
+	return l.landscape.OCIRepositoryRef
 }
 
 // GetRelativeBasePath returns the landscape-side path to the base content, i.e. landscape.baseLink joined with base.target.
@@ -274,11 +282,11 @@ func (l *landscapeOptions) GetRelativeLandscapePath() string {
 }
 
 // GetSourceKind returns the kind of Flux artifact source (GitRepository, OCIRepository).
-func (l *landscapeOptions) GetSourceKind() configv1alpha1.SourceKind {
-	if l.landscape.Kind == "" {
-		return configv1alpha1.KindGitRepository
+func (l *landscapeOptions) GetSourceKind() string {
+	if l.landscape.OCIRepositoryRef != nil {
+		return sourcev1.OCIRepositoryKind
 	}
-	return l.landscape.Kind
+	return sourcev1.GitRepositoryKind
 }
 
 // NewRepositoryLandscapeOptions returns repository settings for landscape generation.
